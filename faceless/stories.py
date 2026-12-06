@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from .config import MJ_STYLE_PRESETS, env
 from .llm import llm_chat, resolve_llm
 
-GENRES = ["horreur", "revanche", "mystere", "malaise"]
+GENRES = ["horreur", "revanche", "mystere", "malaise", "in_this_town"]
 
 LLM_SYSTEM_PROMPT = (
     "Tu es un auteur d'histoires courtes virales pour TikTok et YouTube Shorts. "
@@ -89,6 +89,86 @@ ENDINGS = [
     "Et je n'ai plus jamais reparlé de cette histoire. Jusqu'à aujourd'hui.",
     "Ce que j'ai compris ensuite a tout changé. Tout.",
 ]
+
+# --- Format viral "Dans cette ville" (roblox story / in this town) ---
+# Structure mesurée sur les reels viraux du format : règle énoncée comme
+# normale → petit exemple chiffré → exemple énorme → "Sauf moi." → ami nommé
+# → deux signes qui montent → chute qui explique le détail planté →
+# dernière phrase qui invite au commentaire.
+
+IN_TOWN_SYSTEM_PROMPT = (
+    "Tu écris des histoires virales au format 'Dans cette ville' pour TikTok. "
+    "Structure obligatoire : 1) une règle absurde énoncée comme normale "
+    "('Dans cette ville, ...') ; 2) un petit exemple avec un chiffre précis ; "
+    "3) un exemple énorme ; 4) la phrase 'Sauf moi.' seule sur sa ligne ; "
+    "5) un ami nommé qui complique tout ; 6) deux signes inquiétants qui "
+    "s'intensifient ; 7) la chute qui explique un détail planté plus tôt ; "
+    "8) une dernière phrase qui invite les commentaires. "
+    "Français, première personne, phrases courtes, 120 à 170 mots. "
+    "Réponds uniquement avec l'histoire, sans titre ni commentaire."
+)
+
+IN_TOWN_STORIES = [
+    {
+        "rule": "Dans cette ville, tout le monde doit rendre son parapluie avant le coucher du soleil.",
+        "small": "Lundi, M. Almeida a rendu le sien avec 4 minutes d'avance. On lui a serré la main.",
+        "huge": "Vendredi, une femme a couru 3 rues sous l'orage pour le déposer à temps. Personne n'a applaudi. On ne félicite pas ceux qui ont failli être en retard.",
+        "friend": "Léa, ma voisine du 3e, m'a prêté le sien un soir de pluie. Je ne l'ai pas rendu.",
+        "test1": "Le lendemain, une enveloppe grise dans ma boîte. Mon adresse, écrite à la main, sans expéditeur.",
+        "test2": "Le surlendemain, le parapluie de Léa était accroché à ma porte. Sec. Personne n'avait pris l'escalier.",
+        "twist": "J'ai compris en relisant l'enveloppe : la date était celle du lendemain. La ville ne punissait pas les retardataires. Elle écrivait à l'avance.",
+        "closer": "Si vous avez déjà reçu une enveloppe grise, dites-le en commentaire. Et datez-la.",
+    },
+    {
+        "rule": "Dans cette ville, il est interdit de compter les fenêtres du bâtiment de la mairie.",
+        "small": "Un enfant en a compté 12 en traversant. Sa mère lui a couvert les yeux avant la 13e.",
+        "huge": "Un touriste en a photographié tout un côté. Sa carte mémoire était vide avant qu'il quitte la place.",
+        "friend": "Karim, mon coéquipier, a parié qu'il pourrait les compter de mémoire. Il a tenu 2 jours.",
+        "test1": "Le 3e soir, il a récité un chiffre dans son sommeil. Un chiffre à 5 zéros.",
+        "test2": "Le 4e matin, la mairie affichait un avis de travaux. Aucun échafaudage n'est jamais monté.",
+        "twist": "J'ai compris quand Karim a récité le chiffre une seconde fois, identique au premier. Le bâtiment ne défendait pas son nombre. Il le vérifiait.",
+        "closer": "Comptez les fenêtres de votre propre mairie. Et dites en commentaire si quelqu'un vous a regardé le faire.",
+    },
+    {
+        "rule": "Dans cette ville, le dernier bus ne s'arrête que pour ceux qui ne regardent pas par la fenêtre.",
+        "small": "Ma coloc a baissé les yeux 1 minute entière. Le bus s'est arrêté pour elle, à 2 rues du panneau.",
+        "huge": "Un homme a filmé l'arrêt par la fenêtre. Le bus a continué. Puis la vidéo aussi a continué, toute seule, chez lui.",
+        "friend": "Nora, qui ne jure que par la logique, a voulu tester les deux méthodes la même nuit.",
+        "test1": "Elle est rentrée par les deux portes à 20 minutes d'intervalle. Le deuxième billet était déjà composté.",
+        "test2": "Sur le deuxième billet, l'heure était celle de son départ. Pas celle de son arrivée.",
+        "twist": "J'ai compris en comparant les deux tickets : le bus ne choisit pas ses passagers. Il choisit celui des deux qui ne regarde pas. L'autre termine le trajet.",
+        "closer": "Ce soir, dans votre bus, ne regardez pas par la fenêtre. Et dites-moi qui est monté.",
+    },
+    {
+        "rule": "Dans cette ville, chaque habitant reçoit un mot par jour. Un seul. Et il faut l'utiliser.",
+        "small": "Le boulanger a dit 'suffit' 1 fois ce matin. Sa file était vide en 10 secondes.",
+        "huge": "Le maire a gardé le sien 3 mois. Le jour où il l'a dit, 400 personnes se sont retournées en même temps.",
+        "friend": "Théo, mon frère, économise les siens dans un carnet. Il en a 41 d'avance.",
+        "test1": "Hier, son carnet était ouvert à une page déjà écrite. De son écriture. De demain.",
+        "test2": "Ce matin, le mot qu'il n'avait pas encore dépensé était prononcé à la radio. Sa voix.",
+        "twist": "J'ai compris en fermant le carnet : les mots ne sont pas distribués chaque jour. Ils reviennent. Toujours vers celui qui n'a pas su les garder.",
+        "closer": "Si vous vous souvenez du mot que vous avez dépensé aujourd'hui, écrivez-le en commentaire. Vérifiez-le demain.",
+    },
+]
+
+IN_TOWN_EXTRA_BEATS = [
+    "La semaine suivante, j'ai compté : 9 enveloppes identiques sont passées de porte en porte, toujours vers le haut de la rue.",
+    "J'ai suivi l'une d'elles à distance. Elle s'est arrêtée devant la mairie. Personne n'en est sorti.",
+    "Cette nuit, la même chose a frappé 3 fois à ma fenêtre. Au 4e étage. Sans escalier.",
+]
+
+
+def _in_town_story(topic: str, genre: str, rng: random.Random, length: str = "court") -> Story:
+    data = dict(rng.choice(IN_TOWN_STORIES))
+    if length == "1min":
+        extras = rng.sample(IN_TOWN_EXTRA_BEATS, 2)
+        base = [data["rule"], data["small"], data["huge"], "Sauf moi.", data["friend"],
+                data["test1"], data["test2"]] + extras + [data["twist"], data["closer"]]
+    else:
+        base = [data["rule"], data["small"], data["huge"], "Sauf moi.", data["friend"],
+                data["test1"], data["test2"], data["twist"], data["closer"]]
+    label = topic if len(topic) <= 60 else topic[:57] + "..."
+    return Story(topic=topic, genre=genre, title=label, sentences=base)
 
 WHEN = [
     "il y a exactement un mois",
@@ -181,10 +261,11 @@ def generate_story(topic: str, genre: str = "horreur", use_llm: bool = False, se
     if use_llm:
         base_url, api_key, model = resolve_llm()
         if api_key:
+            system = IN_TOWN_SYSTEM_PROMPT if genre == "in_this_town" else LLM_SYSTEM_PROMPT
             try:
                 response = llm_chat(
                     [
-                        {"role": "system", "content": LLM_SYSTEM_PROMPT},
+                        {"role": "system", "content": system},
                         {"role": "user", "content": f"Sujet de l'histoire : {topic}"},
                     ],
                     base_url=base_url,
@@ -198,4 +279,6 @@ def generate_story(topic: str, genre: str = "horreur", use_llm: bool = False, se
                 print(f"⚠️  LLM injoignable ({exc}) — histoire générée hors-ligne")
         elif not base_url.startswith("http://localhost") and not base_url.startswith("http://127.0.0.1"):
             print("⚠️  Aucune clé LLM configurée — histoire générée hors-ligne (voir llmsetup)")
+    if genre == "in_this_town":
+        return _in_town_story(topic, genre, rng, length=length)
     return _offline_story(topic, genre, rng, length=length)

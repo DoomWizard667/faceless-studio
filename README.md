@@ -28,7 +28,8 @@ python -m faceless.cli ideas --count 10
 python -m faceless.cli story --topic "Le voisin qui allumait sa lumière à 3h12" --genre horreur
 ```
 
-Genres : `horreur`, `revanche`, `mystere`, `malaise`.
+Genres : `horreur`, `revanche`, `mystere`, `malaise`, `in_this_town` (format viral « In This Town » :
+règle énoncée → petit exemple → exemple énorme → « Sauf moi » → twist, calibré TikTok).
 Avec `.env` configuré (`LLM_API_KEY`), ajoutez `--llm` pour des histoires uniques via API.
 
 ### 3. Pipeline complet (histoire → 2 MP4)
@@ -50,8 +51,10 @@ python -m faceless.cli pipeline --topic "..." --length 1min --formats v
 ```
 
 Options autonomes : `--tts auto|edge|piper|elevenlabs` (Piper = voix locale offline,
-licence MIT, commerciale) et `--comfy` (images via un serveur ComfyUI local si lancé,
-sinon placeholders procéduraux).
+licence MIT, commerciale), `--comfy` (images via un serveur ComfyUI local si lancé,
+sinon placeholders procéduraux) et `--bg-video video.mp3|mp4` (fond type gameplay en
+boucle, style split-screen « brainrot » : recadré cover, assombri sous la voix et les
+sous-titres — le texte reste le héros de l'écran).
 
 Chaque vidéo est produite par une équipe spécialisée, supervisée par un `Réalisateur` :
 
@@ -60,7 +63,7 @@ Chaque vidéo est produite par une équipe spécialisée, supervisée par un `R�
 | **Scripteur** | écrit l'histoire (hook, tension, chute) — régénérée automatiquement si refusée |
 | **VoixOff** | voix off + timings mot à mot |
 | **Artiste** | visuels de chaque scène (placeholders procéduraux ou vos images Midjourney) |
-| **Monteur** | assemblage final (Ken Burns, fondus, karaoké, barre de progression) |
+| **Monteur** | assemblage final (Ken Burns, fondus, karaoké, barre de progression, stickers, fond gameplay) |
 
 | Contrôle qualité | Sécurité vérifiée |
 |---|---|
@@ -139,7 +142,9 @@ Un auditeur analyse chaque MP4 : durée vs audio, résolution, fps, frames écha
 ## Personnalisation
 
 - **Voix** : `--voice-name fr-FR-VivienneMultilingualNeural` (liste complète : `edge-tts --list-voices`), ou ElevenLabs via `.env`
-- **Style visuel** : `--style dark_cinematic | office_revanche | liminal_night | ember | night_pov | roblox_cartoon` (night_pov = POV nuit froide VHS ; roblox_cartoon = couleurs vives type Roblox/3D cartoon, pour la niche gaming/créepypasta)
+- **Style visuel** : `--style dark_cinematic | office_revanche | liminal_night | ember | night_pov | roblox_cartoon | blocky_town` (night_pov = POV nuit froide VHS ; roblox_cartoon = couleurs vives type Roblox/3D cartoon ; blocky_town = ville cubique ensoleillée style « In This Town », personnages cubiques à visages dessinés)
+- **Stickers réaction** : activés automatiquement en `blocky_town` et `roblox_cartoon` — gros stickers CapCut (« ??? », « NO WAY », « 3H DU MATIN »…) qui poppent sur les scènes d'action, rotation légère et flottement
+- **Fond gameplay** : `--bg-video mon_gameplay.mp4` sur `video`, `pipeline` et `agents`
 - **Sous-titres** : désactivables avec `--no-captions` — police virale intégrée (Luckiest Guy), remplaçable via `assets/fonts/` (voir `assets/fonts/CREDITS.md`)
 - **Musique** : `--music auto | none | fichier.mp3` (pistes CC0 incluses dans `assets/music/`)
 - **Steps suivants conseillés** : remplacer les placeholders par des images Midjourney (voir ci-dessus) pour un rendu pro
@@ -155,13 +160,17 @@ Le pipeline est modulaire et s'appuie sur des projets open source, avec repli au
 | Histoires LLM local | [ollama/ollama](https://github.com/ollama/ollama) (189k★) | MIT | Histoires uniques 100 % offline | `ollama pull mistral` puis `.env` (voir `.env.example`) |
 | Scripteur LLM gratuit massif | [tashfeenahmed/freellmapi](https://github.com/tashfeenahmed/freellmapi) (62k★) | MIT | Agrège les **tiers gratuits** de 87 providers (~10 Md tokens/mois) derrière **un seul endpoint OpenAI-compatible** : routing automatique, failover 429/5xx, rotation de clés | Installer (Docker), ajouter ses clés providers gratuites, `.env` (voir ci-dessous) |
 | Images IA locales | [comfyanonymous/ComfyUI](https://github.com/comfyanonymous/ComfyUI) (150k★) | GPL-3.0 | Génération d'images (style cartoon/roblox) via `--comfy` | Lancer ComfyUI puis `--comfy` |
+| Style « In This Town » | [vladgermanyuk/in-this-town](https://github.com/vladgermanyuk/in-this-town) | MIT | Référence du format 1 phrase → short blocky 1080×1920 : structure rule-story et cadence reproduites dans le genre `in_this_town` et le style `blocky_town` (code original, aucune copie) | déjà intégré |
+| Bible de réalisation reels | [playlikemen/roblox-reels-skill](https://github.com/playlikemen/roblox-reels-skill) | MIT | Règles mesurées sur des reels viraux Roblox (1 plan/phrase, aucun plan statique, stickers synchronisés au mot, visage réservé au climax) → transposées dans `MOTIF_CYCLE`, `_sticker_clips` et `_blocky_face_scene` | déjà intégré |
+| Fond gameplay | [FujiwaraChoki/MoneyPrinter](https://github.com/FujiwaraChoki/MoneyPrinter) (14k★) | MIT | Technique « fond de gameplay + sous-titres par-dessus » (split-screen brainrot) réimplémentée en MoviePy via `--bg-video` | déjà intégré (`--bg-video`) |
 
 Projets étudiés comme **références d'architecture** (aucun code copié, licences incompatibles) :
 [OpenMontage](https://github.com/OpenMontageInc/OpenMontage) (AGPL-3.0, 86k★ — orchestration agentique,
 storyboard → clips → timeline), [MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo)
 (MIT, 148k★ — génération par lot, providers), [ShortGPT](https://github.com/RayVentura/ShortGPT)
-(MIT, 8k★). Prochaines briques candidates avec GPU : LTX-Video (Apache-2.0, image-to-video) et
-MusicGen (MIT, musique générée locale).
+(MIT, 8k★), [0xS4N4TG/kinetograph](https://github.com/0xS4N4TG/kinetograph) (Apache-2.0, 570★ —
+montage text-to-video). Prochaines briques candidates avec GPU : LTX-Video (Apache-2.0,
+image-to-video) et MusicGen (MIT, musique générée locale).
 
 ### Scripteur LLM gratuit : FreeLLMAPI
 

@@ -14,6 +14,7 @@ from moviepy import (
     CompositeAudioClip,
     CompositeVideoClip,
     ImageClip,
+    VideoFileClip,
     vfx,
 )
 
@@ -112,6 +113,111 @@ def _particles(size, total, accent):
     return bar.with_position((0, 0))
 
 
+STICKER_STYLES = {"blocky_town", "roblox_cartoon"}
+STICKER_POOL = ["???", "!!!", "+1", "?!", "NO WAY", "3H DU MATIN"]
+
+
+def _sticker_png(text: str, height_ratio: float, rotate: float, accent) -> Image.Image:
+    """Sticker style CapCut : gros texte, contour encre, rotation legerement inclinee."""
+    from PIL import Image as PILImage
+    from PIL import ImageDraw as PILDraw
+
+    font_size = 96
+    font = None
+    try:
+        from .config import FONT_PATH, FONT_PATH_FALLBACK
+        from PIL import ImageFont
+
+        for candidate in (FONT_PATH, FONT_PATH_FALLBACK):
+            try:
+                font = ImageFont.truetype(str(candidate), font_size)
+                break
+            except Exception:
+                continue
+    except Exception:
+        font = None
+    if font is None:
+        from PIL import ImageFont
+
+        font = ImageFont.load_default()
+    tmp = PILImage.new("RGBA", (10, 10))
+    tdraw = PILDraw.Draw(tmp)
+    bbox = tdraw.textbbox((0, 0), text, font=font, stroke_width=14)
+    tw, th = bbox[2] - bbox[0] + 28, bbox[3] - bbox[1] + 28
+    img = PILImage.new("RGBA", (tw, th), (0, 0, 0, 0))
+    draw = PILDraw.Draw(img)
+    draw.text(
+        (14 - bbox[0], 14 - bbox[1]),
+        text,
+        font=font,
+        fill=(255, 255, 255, 255),
+        stroke_width=14,
+        stroke_fill=(22, 26, 38, 255),
+    )
+    # petite etoile accent pour les stickers questions
+    if "?" in text:
+        draw.ellipse((tw - 30, 2, tw - 6, 26), fill=accent + (255,))
+    return img.rotate(rotate, expand=True, resample=PILImage.BICUBIC)
+
+
+def _sticker_clips(sentences, size, tmp_dir, accent, rng):
+    """Stickers synchronises : apparaissent au milieu des scenes impaires (hors ouverture)."""
+    import random as _random
+
+    clips = []
+    for i, (start, end, _) in enumerate(sentences):
+        if i == 0 or i % 2 == 0:
+            continue
+        duration = max(end - start, 0.6)
+        text = STICKER_POOL[(i // 2) % len(STICKER_POOL)]
+        rotate = rng.uniform(-7.0, 7.0)
+        png = _sticker_png(text, size[1] * 0.06, rotate, accent)
+        png_path = Path(tmp_dir) / f"sticker_{i:02d}.png"
+        png.save(png_path)
+        w_ratio = png.width / png.height
+        h_px = int(size[1] * 0.06)
+        w_px = int(h_px * w_ratio)
+        pos_x = size[0] * (0.62 if i % 4 == 1 else 0.16)
+        base_y = size[1] * (0.13 + 0.02 * (i % 3))
+        clip = (
+            ImageClip(str(png_path))
+            .resized((w_px, h_px))
+            .with_start(start + duration * 0.3)
+            .with_duration(duration * 0.55)
+        )
+        d = max(clip.duration, 0.01)
+        clip = clip.resized(lambda t, d=d: 1.0 + 0.38 * math.exp(-t / 0.07))
+        clip = clip.with_position(
+            lambda t, px=pos_x, py=base_y, h=h_px: (
+                px - (w_px * (1.0 + 0.38 * math.exp(-t / 0.07)) - w_px) / 2,
+                py + 6 * math.sin(2 * math.pi * 0.9 * t),
+            )
+        )
+        clips.append(clip)
+    return clips
+
+
+def _bg_loop_clip(bg_path, size, total):
+    """Fond gameplay (technique MoneyPrinter) : boucle, recadre, assombri."""
+    clip = VideoFileClip(str(bg_path))
+    if clip.duration < total:
+        clip = clip.with_effects([vfx.Loop(duration=total + 1.0)])
+    clip = clip.with_duration(total)
+    scale = max(size[0] / clip.w, size[1] / clip.h)
+    clip = clip.resized(scale)
+    if clip.w > size[0] or clip.h > size[1]:
+        clip = clip.cropped(
+            x_center=clip.w / 2,
+            y_center=clip.h / 2,
+            width=min(size[0], clip.w),
+            height=min(size[1], clip.h),
+        )
+    if clip.size != list(size):
+        clip = clip.resized(size)
+    clip = clip.with_effects([vfx.MultiplyColor(0.72)])
+    return clip.with_start(0).with_duration(total)
+
+
 def _progress_bar(total, size, accent):
     bar_h = 6
     bar = ColorClip(size=(size[0], bar_h), color=accent).with_start(0).with_duration(total)
@@ -170,7 +276,7 @@ def _fallback_caption_clips(segments, size, tmp_dir):
 
 
 def _mixed_audio(voice_clip, total, scene_starts, sfx_on, out_dir, music_path=None):
-    layers = [voice_clip]
+    layers = [voice_clip] if voice_clip is not None else []
     music = None
     if music_path is not None:
         from .music import build_music_layer
@@ -212,13 +318,17 @@ def render_video(
     style: str = "dark_cinematic",
     sfx_on: bool = True,
     music_path: str | Path | None = None,
+    bg_video: str | Path | None = None,
 ) -> Path:
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     accent = PALETTES.get(style, PALETTES["dark_cinematic"])["accent"]
 
-    audio = AudioFileClip(str(voice_path))
-    total = float(audio.duration)
+    if voice_path:
+        audio = AudioFileClip(str(voice_path))
+        total = float(audio.duration)
+    else:
+        total = float(segments["sentences"][-1][1]) if segments.get("sentences") else 8.0
     sentences = segments["sentences"]
     if not sentences:
         sentences = [(0.0, total, "")]
@@ -230,7 +340,11 @@ def render_video(
 
     starts = [max(s[0], 0.0) for s in sentences]
     layers = []
+    if bg_video:
+        layers.append(_bg_loop_clip(bg_video, size, total))
     for i, (start, end, _) in enumerate(sentences):
+        if bg_video:
+            break
         scene_start = starts[i]
         scene_end = starts[i + 1] if i + 1 < len(sentences) else total
         duration = max(scene_end - scene_start, 0.6)
@@ -264,7 +378,12 @@ def render_video(
                 )
         layers.append(clip)
 
-    layers += _particles(size, total, accent)
+    if not bg_video:
+        layers += _particles(size, total, accent)
+
+    if style in STICKER_STYLES and not bg_video:
+        rng_stickers = random.Random(f"stickers-{out_path}")
+        layers += _sticker_clips(sentences, size, caption_dir, accent, rng_stickers)
 
     if captions_on:
         words = segments.get("caption_words")
@@ -276,7 +395,7 @@ def render_video(
     layers.append(_progress_bar(total, size, accent))
 
     mixed = _mixed_audio(
-        audio, total, [s for s in starts], sfx_on, out_path.parent, music_path
+        audio if voice_path else None, total, [s for s in starts], sfx_on, out_path.parent, music_path
     )
     final = CompositeVideoClip(layers, size=size).with_duration(total).with_audio(mixed)
     final = final.with_effects([vfx.FadeIn(0.4), vfx.FadeOut(0.7)])
@@ -291,8 +410,11 @@ def render_video(
         logger=None,
     )
     final.close()
-    audio.close()
-    if mixed is not audio:
+    if voice_path:
+        audio.close()
+        if mixed is not audio:
+            mixed.close()
+    elif mixed is not None:
         mixed.close()
     shutil.rmtree(caption_dir, ignore_errors=True)
     music_file = out_path.parent / "music.wav"

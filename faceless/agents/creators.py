@@ -132,6 +132,7 @@ class Monteur(Agent):
                 style=style,
                 sfx_on=not context.get("no_sfx"),
                 music_path=context.get("music"),
+                bg_video=context.get("bg_video"),
             )
             outputs[label] = str(output)
         return AgentResult(ok=True, artifacts={"outputs": outputs}, notes=[", ".join(f"{k} → {v}" for k, v in outputs.items())])

@@ -182,6 +182,7 @@ def cmd_video(args):
             style=args.style,
             sfx_on=not args.no_sfx,
             music_path=music_path,
+            bg_video=getattr(args, "bg_video", None),
         )
     print(f"Terminé : {out_dir}")
 
@@ -233,6 +234,7 @@ def cmd_pipeline(args):
             style=args.style,
             sfx_on=not args.no_sfx,
             music_path=music_path,
+            bg_video=getattr(args, "bg_video", None),
         )
     print(f"[4/4] Terminé : {out_dir}")
 
@@ -263,6 +265,7 @@ def cmd_agents(args):
             "tts_engine": getattr(args, "tts", None),
             "length": getattr(args, "length", "court"),
             "comfy": getattr(args, "comfy", False),
+            "bg_video": getattr(args, "bg_video", None),
         },
         out_dir,
     )
@@ -422,6 +425,7 @@ def build_parser() -> argparse.ArgumentParser:
     video_p.add_argument("--music", default="auto", help="auto (piste CC0 par défaut) / none / fichier audio")
     video_p.add_argument("--tts", default="auto", choices=["auto", "edge", "piper", "elevenlabs"], help="moteur de voix : auto (Piper local si dispo) / edge / piper / elevenlabs")
     video_p.add_argument("--comfy", action="store_true", help="générer les images via un serveur ComfyUI local (COMFY_URL) sinon placeholders")
+    video_p.add_argument("--bg-video", default=None, help="vidéo de fond type gameplay (split-screen brainrot) : boucle, recadrée, assombrie sous la voix et les sous-titres")
     video_p.add_argument("--length", default="court", choices=["court", "1min"], help="durée cible de l'histoire")
     video_p.add_argument("--outdir", default="out")
     video_p.set_defaults(func=cmd_video)
@@ -440,6 +444,7 @@ def build_parser() -> argparse.ArgumentParser:
     pipe.add_argument("--music", default="auto", help="auto (piste CC0 par défaut) / none / fichier audio")
     pipe.add_argument("--tts", default="auto", choices=["auto", "edge", "piper", "elevenlabs"], help="moteur de voix : auto (Piper local si dispo) / edge / piper / elevenlabs")
     pipe.add_argument("--comfy", action="store_true", help="générer les images via un serveur ComfyUI local (COMFY_URL) sinon placeholders")
+    pipe.add_argument("--bg-video", default=None, help="vidéo de fond type gameplay (split-screen brainrot) : boucle, recadrée, assombrie sous la voix et les sous-titres")
     pipe.add_argument("--length", default="court", choices=["court", "1min"], help="durée cible de l'histoire")
     pipe.add_argument("--outdir", default="out")
     pipe.set_defaults(func=cmd_pipeline)
@@ -458,6 +463,7 @@ def build_parser() -> argparse.ArgumentParser:
     agents_p.add_argument("--music", default="auto", help="auto (piste CC0 par défaut) / none / fichier audio")
     agents_p.add_argument("--tts", default="auto", choices=["auto", "edge", "piper", "elevenlabs"], help="moteur de voix : auto (Piper local si dispo) / edge / piper / elevenlabs")
     agents_p.add_argument("--comfy", action="store_true", help="générer les images via un serveur ComfyUI local (COMFY_URL) sinon placeholders")
+    agents_p.add_argument("--bg-video", default=None, help="vidéo de fond type gameplay (split-screen brainrot) : boucle, recadrée, assombrie sous la voix et les sous-titres")
     agents_p.add_argument("--length", default="court", choices=["court", "1min"], help="durée cible de l'histoire")
     agents_p.add_argument("--outdir", default="out")
     agents_p.set_defaults(func=cmd_agents)

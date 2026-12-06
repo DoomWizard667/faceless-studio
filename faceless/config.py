@@ -32,6 +32,11 @@ MJ_STYLE_PRESETS = {
         "roblox style blocky 3d render, low-poly voxel characters, bright saturated colors, "
         "soft ambient occlusion, thick cartoon outlines, cinematic lighting, playful yet eerie, 3d animation still"
     ),
+    "blocky_town": (
+        "blocky 3d cartoon still, roblox-style cube characters with simple drawn faces, "
+        "bright pastel small town street, square sun, flat toon shading, thick ink outlines, "
+        "player-camera framing, playful with a hint of unease, vertical composition"
+    ),
     "night_pov": (
         "found footage night still, phone camera POV, near-black shadows, cold blue "
         "monochrome night, single signal red element, heavy VHS grain, urban darkness, "

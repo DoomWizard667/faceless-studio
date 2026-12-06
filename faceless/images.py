@@ -42,6 +42,20 @@ PALETTES = {
         "grain": 5,
         "saturation": 1.38,
     },
+    "blocky_town": {
+        "stops": [(58, 142, 236), (98, 178, 248), (152, 214, 250), (198, 232, 170), (138, 196, 94)],
+        "accent": (255, 148, 58),
+        "glow": (255, 226, 96),
+        "wash": (255, 255, 255),
+        "fog": (118, 188, 240),
+        "shadow": (24, 28, 44),
+        "ink": (22, 26, 38),
+        "skin": (246, 206, 120),
+        "grain": 3,
+        "saturation": 1.12,
+        "blocky": True,
+        "flat": True,
+    },
     "night_pov": {
         "stops": [(4, 6, 14), (10, 18, 38), (18, 32, 58), (34, 52, 84), (96, 122, 154)],
         "accent": (238, 72, 80),
@@ -385,6 +399,258 @@ def _vignette(image: Image.Image, strength: int = 175) -> Image.Image:
     return Image.alpha_composite(image, dark)
 
 
+BLOCKY_MOTIF_KEYWORDS = [
+    (r"(visage|regard|sourire|front|yeux|rire|pleure|pleurer)", "blocky_face"),
+    (r"(court|saute|saute|fuit|pointe|cours|tombe|tr\u00e9buche|escalier)", "blocky_figure"),
+]
+# Ouverture sur la ville, visage reserve aux moments forts (index 1-based)
+BLOCKY_MOTIF_CYCLE = ["blocky_town", "blocky_figure", "blocky_town", "blocky_figure", "blocky_town", "blocky_face"]
+
+
+def pick_blocky_motif(text: str, index: int, rng) -> str:
+    lowered = text.lower()
+    for pattern, motif in BLOCKY_MOTIF_KEYWORDS:
+        if re.search(pattern, lowered):
+            return motif
+    # index 1-based : scene 1 ouvre sur la ville, le visage revient toutes les 6 scenes (climax)
+    return BLOCKY_MOTIF_CYCLE[(index - 1) % len(BLOCKY_MOTIF_CYCLE)]
+
+
+def _ink_box(draw, box, fill, ink, lw, radius=0):
+    if radius:
+        draw.rounded_rectangle(box, radius=radius, fill=fill, outline=ink, width=lw)
+    else:
+        draw.rectangle(box, fill=fill, outline=ink, width=lw)
+
+
+def _blocky_avatar(layer, cx, floor_y, h, palette, rng, mood="calm", facing=1):
+    """Avatar cubique style roblox : t\u00eate cube, torse, bras, jambes, visage dessin\u00e9."""
+    width, height = layer.size
+    d = ImageDraw.Draw(layer)
+    ink = palette.get("ink", (22, 26, 38))
+    skin = palette.get("skin", (246, 206, 120))
+    accent = palette["accent"]
+    wash = palette.get("wash", (255, 255, 255))
+    shadow = palette.get("shadow", (24, 28, 44))
+    lw = max(3, h // 34)
+    head_s = int(h * 0.34)
+    torso_h = int(h * 0.36)
+    leg_h = int(h * 0.30)
+    head_w = int(head_s * 0.92)
+    torso_w = int(h * 0.30)
+    # jambes (les deux, legerement ecartees)
+    leg_w = max(lw * 3, int(torso_w * 0.34))
+    gap = int(torso_w * 0.12)
+    leg_top = floor_y - leg_h
+    _ink_box(d, (cx - gap // 2 - leg_w, leg_top, cx - gap // 2, floor_y), _mix(shadow, (70, 90, 140), 0.55), ink, lw)
+    _ink_box(d, (cx + gap // 2, leg_top, cx + gap // 2 + leg_w, floor_y), _mix(shadow, (70, 90, 140), 0.55), ink, lw)
+    # torse (t-shirt accent ou wash)
+    torso_top = leg_top - torso_h
+    _ink_box(d, (cx - torso_w // 2, torso_top, cx + torso_w // 2, leg_top), accent if rng.random() < 0.5 else _mix(accent, wash, 0.55), ink, lw)
+    # bras
+    arm_w = max(lw * 2, int(torso_w * 0.26))
+    arm_h = int(torso_h * 0.82)
+    swing = int(h * 0.06) if mood == "walk" else 0
+    _ink_box(d, (cx - torso_w // 2 - arm_w - lw, torso_top + swing, cx - torso_w // 2 - lw, torso_top + arm_h + swing), skin, ink, lw)
+    _ink_box(d, (cx + torso_w // 2 + lw, torso_top, cx + torso_w // 2 + lw + arm_w, torso_top + arm_h - swing), skin, ink, lw)
+    # tete
+    head_top = torso_top - head_s
+    head_box = (cx - head_w // 2, head_top, cx + head_w // 2, head_top + head_s)
+    _ink_box(d, head_box, skin, ink, lw, radius=lw)
+    # visage : yeux + sourcils + bouche
+    eye_w = max(lw * 3, int(head_w * 0.16))
+    eye_h = int(eye_w * 0.9)
+    eye_y = head_top + int(head_s * 0.34)
+    off = int(head_w * 0.08 * facing)
+    for sign in (-1, 1):
+        ex0 = cx + sign * int(head_w * 0.22) - eye_w // 2 + off
+        _ink_box(d, (ex0, eye_y, ex0 + eye_w, eye_y + eye_h), (255, 255, 255), ink, max(2, lw - 1))
+        pup = int(eye_w * 0.45)
+        px = ex0 + (eye_w - pup) // 2 + sign * int(eye_w * 0.22) * facing
+        py = eye_y + (eye_h - pup) // 2
+        d.rectangle((px, py, px + pup, py + pup), fill=ink)
+        # sourcil
+        brow_y = eye_y - int(eye_h * 0.55) - (int(eye_h * 0.3) if mood == "shock" else 0)
+        tilt = int(eye_w * 0.35) * sign
+        d.line((cx + sign * int(head_w * 0.34), brow_y + tilt, cx + sign * int(head_w * 0.10), brow_y - tilt), fill=ink, width=max(2, lw - 1))
+    mouth_y = head_top + int(head_s * 0.72)
+    if mood == "shock":
+        mw = int(head_w * 0.18)
+        d.ellipse((cx - mw // 2, mouth_y, cx + mw // 2, mouth_y + int(mw * 1.3)), fill=ink)
+    elif mood == "smile":
+        d.arc((cx - int(head_w * 0.2), mouth_y - int(head_s * 0.1), cx + int(head_w * 0.2), mouth_y + int(head_s * 0.12)), 15, 165, fill=ink, width=max(2, lw - 1))
+    else:
+        d.line((cx - int(head_w * 0.16), mouth_y, cx + int(head_w * 0.16), mouth_y), fill=ink, width=max(2, lw - 1))
+    # ombre au sol
+    d.ellipse((cx - torso_w, floor_y - lw, cx + torso_w, floor_y + lw * 2), fill=(0, 0, 0, 60))
+    return layer
+
+
+def _blocky_town_scene(image, palette, rng):
+    """Rue blocky : soleil carre, nuages, rangee de maisons cubiques, avatars."""
+    width, height = image.size
+    ink = palette.get("ink", (22, 26, 38))
+    accent = palette["accent"]
+    glow = palette.get("glow", (255, 226, 96))
+    wash = palette.get("wash", (255, 255, 255))
+    shadow = palette.get("shadow", (24, 28, 44))
+    lw = max(3, width // 220)
+    scene = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    d = ImageDraw.Draw(scene)
+    # soleil carre + rayons
+    sun = int(width * 0.10)
+    sx, sy = int(width * 0.78), int(height * 0.10)
+    _ink_box(d, (sx, sy, sx + sun, sy + sun), glow, ink, lw, radius=lw * 2)
+    for k in range(8):
+        ang = k * math.pi / 4
+        r0, r1 = sun * 0.68, sun * 0.95
+        d.line((sx + sun / 2 + math.cos(ang) * r0, sy + sun / 2 + math.sin(ang) * r0,
+                sx + sun / 2 + math.cos(ang) * r1, sy + sun / 2 + math.sin(ang) * r1), fill=glow, width=lw)
+    # nuages cubiques
+    for k in range(3):
+        cw = int(width * rng.uniform(0.14, 0.2))
+        ch = int(cw * 0.34)
+        cxx = int(width * (0.12 + 0.3 * k)) + rng.randint(-20, 20)
+        cyy = int(height * rng.uniform(0.06, 0.16))
+        _ink_box(d, (cxx, cyy, cxx + cw, cyy + ch), (255, 255, 255), ink, lw, radius=ch // 2)
+        _ink_box(d, (cxx + cw // 4, cyy - ch // 2, cxx + cw * 3 // 4, cyy + ch // 2), (255, 255, 255), ink, lw, radius=ch // 3)
+    # sol : herbe + trottoir
+    grass_top = int(height * 0.62)
+    walk_top = int(height * 0.86)
+    d.rectangle((0, grass_top, width, walk_top), fill=_mix((138, 196, 94), (110, 170, 80), 0.4))
+    d.rectangle((0, walk_top, width, height), fill=_mix(wash, (170, 178, 192), 0.55))
+    for k in range(1, 7):
+        xk = int(width * k / 6)
+        d.line((xk, walk_top + lw, xk, height - lw), fill=ink, width=max(2, lw - 1))
+    d.line((0, grass_top, width, grass_top), fill=ink, width=lw)
+    d.line((0, walk_top, width, walk_top), fill=ink, width=lw)
+    # rangee de maisons cubiques
+    house_colors = [(232, 152, 96), (150, 196, 226), (226, 190, 106), (186, 150, 214)]
+    n_h = 4
+    for k in range(n_h):
+        hw = int(width * rng.uniform(0.18, 0.24))
+        hh = int(height * rng.uniform(0.16, 0.24))
+        hx = int(width * (0.04 + k * 0.25)) + rng.randint(-10, 10)
+        hy = grass_top - hh
+        body = house_colors[k % len(house_colors)]
+        _ink_box(d, (hx, hy, hx + hw, grass_top), body, ink, lw)
+        # toit
+        d.polygon([(hx - lw * 2, hy), (hx + hw + lw * 2, hy), (hx + hw // 2, hy - int(hh * 0.35))], fill=_mix(body, shadow, 0.45), outline=ink)
+        # fenetres + porte
+        win = int(hw * 0.16)
+        for wx, wy in ((0.18, 0.2), (0.62, 0.2), (0.18, 0.55)):
+            _ink_box(d, (hx + int(hw * wx), hy + int(hh * wy), hx + int(hw * wx) + win, hy + int(hh * wy) + int(win * 1.2)), (255, 255, 255), ink, max(2, lw - 1))
+            d.line((hx + int(hw * wx) + win // 2, hy + int(hh * wy), hx + int(hw * wx) + win // 2, hy + int(hh * wy) + int(win * 1.2)), fill=ink, width=max(2, lw - 2))
+        door_w = int(hw * 0.2)
+        _ink_box(d, (hx + hw // 2 - door_w // 2, grass_top - int(hh * 0.42), hx + hw // 2 + door_w // 2, grass_top), _mix(accent, (120, 70, 40), 0.4), ink, max(2, lw - 1))
+    # avatars : un grand devant, un petit derriere
+    _blocky_avatar(scene, int(width * 0.30), int(height * 0.955), int(height * 0.20), palette, rng, mood="walk", facing=-1)
+    _blocky_avatar(scene, int(width * 0.68), walk_top + int(height * 0.02), int(height * 0.11), palette, rng, mood="smile", facing=1)
+    return Image.alpha_composite(image, scene)
+
+
+def _blocky_face_scene(image, palette, rng):
+    """Gros plan : tete cubique geante, expression lisible, lignes d'emphase."""
+    width, height = image.size
+    ink = palette.get("ink", (22, 26, 38))
+    skin = palette.get("skin", (246, 206, 120))
+    accent = palette["accent"]
+    lw = max(4, width // 130)
+    scene = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    d = ImageDraw.Draw(scene)
+    # fond : rayures diagonales claires
+    stripe = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(stripe)
+    step = int(width * 0.11)
+    for k in range(-2, width // step + 4):
+        x0 = k * step
+        sd.polygon([(x0, 0), (x0 + step // 2, 0), (x0 - height + step // 2, height), (x0 - height, height)], fill=(255, 255, 255, 42))
+    scene = Image.alpha_composite(scene, stripe)
+    d = ImageDraw.Draw(scene)
+    # tete geante
+    hw = int(width * 0.62)
+    hs = int(height * 0.34)
+    cx = width // 2
+    hy = int(height * 0.20)
+    _ink_box(d, (cx - hw // 2, hy, cx + hw // 2, hy + hs), skin, ink, lw * 2, radius=lw * 3)
+    # cheveux (casquette sombre)
+    d.rectangle((cx - hw // 2, hy, cx + hw // 2, hy + int(hs * 0.22)), fill=palette.get("shadow", (24, 28, 44)))
+    d.rectangle((cx - hw // 2 - int(hw * 0.06), hy + int(hs * 0.16), cx + hw // 2 + int(hw * 0.06), hy + int(hs * 0.24)), fill=palette.get("shadow", (24, 28, 44)))
+    # yeux grands
+    mood = rng.choice(["shock", "smile", "shock"])
+    eye_w = int(hw * 0.17)
+    eye_h = int(eye_w * 1.05)
+    eye_y = hy + int(hs * 0.36)
+    look = rng.choice((-1, 1))
+    for sign in (-1, 1):
+        ex0 = cx + sign * int(hw * 0.24) - eye_w // 2
+        _ink_box(d, (ex0, eye_y, ex0 + eye_w, eye_y + eye_h), (255, 255, 255), ink, max(3, lw))
+        pup = int(eye_w * 0.5)
+        px = ex0 + (eye_w - pup) // 2 + look * int(eye_w * 0.2)
+        py = eye_y + (eye_h - pup) // 2 + int(eye_h * 0.1)
+        d.rectangle((px, py, px + pup, py + pup), fill=ink)
+        d.rectangle((px + pup // 5, py + pup // 5, px + pup // 5 + max(2, pup // 5), py + pup // 5 + max(2, pup // 5)), fill=(255, 255, 255))
+        if mood == "shock":
+            d.line((cx + sign * int(hw * 0.36), eye_y - int(eye_h * 0.5) + sign * int(eye_h * 0.2),
+                    cx + sign * int(hw * 0.12), eye_y - int(eye_h * 0.5) - sign * int(eye_h * 0.2)), fill=ink, width=lw)
+    # bouche
+    mouth_y = hy + int(hs * 0.74)
+    if mood == "shock":
+        mw = int(hw * 0.16)
+        d.ellipse((cx - mw // 2, mouth_y, cx + mw // 2, mouth_y + int(mw * 1.25)), fill=ink)
+        d.ellipse((cx - int(mw * 0.28), mouth_y + int(mw * 0.3), cx + int(mw * 0.1), mouth_y + int(mw * 0.85)), fill=(180, 60, 60))
+    else:
+        d.arc((cx - int(hw * 0.2), mouth_y - int(hs * 0.08), cx + int(hw * 0.2), mouth_y + int(hs * 0.14)), 15, 165, fill=ink, width=lw)
+    # lignes d'emphase autour de la tete
+    for k in range(6):
+        ang = math.pi * (0.15 + k * 0.14)
+        r0 = hw * 0.72
+        r1 = hw * 0.86
+        d.line((cx + math.cos(ang) * r0, hy + hs / 2 - math.sin(ang) * r0,
+                cx + math.cos(ang) * r1, hy + hs / 2 - math.sin(ang) * r1), fill=accent, width=lw * 2)
+    return Image.alpha_composite(image, scene)
+
+
+def _blocky_figure_scene(image, palette, rng):
+    """Un personnage cubique en action, cible par la camera, decor simplifie."""
+    width, height = image.size
+    ink = palette.get("ink", (22, 26, 38))
+    glow = palette.get("glow", (255, 226, 96))
+    lw = max(3, width // 220)
+    scene = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    d = ImageDraw.Draw(scene)
+    # soleil + nuage simplifies
+    sun = int(width * 0.08)
+    sx, sy = int(width * 0.12), int(height * 0.08)
+    _ink_box(d, (sx, sy, sx + sun, sy + sun), glow, ink, lw, radius=lw * 2)
+    cw = int(width * 0.2)
+    _ink_box(d, (int(width * 0.6), int(height * 0.1), int(width * 0.6) + cw, int(height * 0.1) + cw * 0.34), (255, 255, 255), ink, lw, radius=cw * 0.34 // 2)
+    # sol
+    floor_y = int(height * 0.80)
+    d.rectangle((0, floor_y, width, height), fill=_mix((138, 196, 94), (110, 170, 80), 0.4))
+    d.line((0, floor_y, width, floor_y), fill=ink, width=lw)
+    # personnage sautant / marchant selon tirage
+    jump = rng.random() < 0.5
+    avatar_h = int(height * 0.34)
+    cx = width // 2 + rng.randint(-int(width * 0.05), int(width * 0.05))
+    lift = int(height * 0.07) if jump else 0
+    _blocky_avatar(scene, cx, floor_y - lift, avatar_h, palette, rng, mood="walk" if not jump else "smile", facing=1)
+    if jump:
+        # traits d'impact sous le personnage
+        for k in (-2, -1, 0, 1, 2):
+            d.line((cx + k * int(width * 0.03), floor_y + int(height * 0.01),
+                    cx + k * int(width * 0.045), floor_y + int(height * 0.035)), fill=glow, width=lw * 2)
+    return Image.alpha_composite(image, scene)
+
+
+def _blocky_scene(image, motif, palette, rng):
+    if motif == "blocky_town":
+        return _blocky_town_scene(image, palette, rng)
+    if motif == "blocky_face":
+        return _blocky_face_scene(image, palette, rng)
+    return _blocky_figure_scene(image, palette, rng)
+
+
 def _motif_scene(image: Image.Image, motif: str, palette: dict, rng) -> Image.Image:
     width, height = image.size
     accent = palette["accent"]
@@ -397,6 +663,9 @@ def _motif_scene(image: Image.Image, motif: str, palette: dict, rng) -> Image.Im
     horizon = int(height * 0.36)
     floor = int(height * 0.90)
     scene = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+
+    if motif.startswith("blocky_"):
+        return _blocky_scene(image, motif, palette, rng)
 
     if motif == "door":
         scene = _wall(scene, fog_c, (120, 120, 150), horizon, floor, rng)
@@ -811,7 +1080,10 @@ def render_placeholder(
     out_path.parent.mkdir(parents=True, exist_ok=True)
     rng = __import__("random").Random(f"v4-{index}-{style}")
     palette = PALETTES.get(style, PALETTES["dark_cinematic"])
-    motif = pick_motif(text, index, rng)
+    if palette.get("blocky"):
+        motif = pick_blocky_motif(text, index, rng)
+    else:
+        motif = pick_motif(text, index, rng)
 
     image = _gradient(size, palette["stops"]).convert("RGBA")
     gx = int(size[0] * rng.uniform(0.3, 0.7))
@@ -822,16 +1094,22 @@ def render_placeholder(
     scene = _motif_scene(image, motif, palette, rng)
     image = Image.alpha_composite(image, scene)
 
-    if motif not in ("city", "house", "eyes", "phone"):
+    if motif not in ("city", "house", "eyes", "phone") and not motif.startswith("blocky_"):
         image = _light_shaft(image, palette["accent"], palette.get("glow", palette["accent"]), rng)
 
-    image = _bokeh(image, [palette["accent"], palette.get("glow", palette["accent"]), palette.get("wash", (140, 180, 255))], rng)
-    image = ImageEnhance.Color(image).enhance(palette.get("saturation", 1.22))
-    image = _grade(image, palette)
-    image = _bloom(image, threshold=180)
-    image = _chromatic(image)
-    image = _grain(image, amount=palette.get("grain", 7.0))
-    image = _vignette(image)
+    if palette.get("flat"):
+        # rendu cartoon plat : pas d'etalonnage cinema ni d'aberration
+        image = ImageEnhance.Color(image).enhance(palette.get("saturation", 1.1))
+        image = _grain(image, amount=palette.get("grain", 3.0))
+        image = _vignette(image, strength=110)
+    else:
+        image = _bokeh(image, [palette["accent"], palette.get("glow", palette["accent"]), palette.get("wash", (140, 180, 255))], rng)
+        image = ImageEnhance.Color(image).enhance(palette.get("saturation", 1.22))
+        image = _grade(image, palette)
+        image = _bloom(image, threshold=180)
+        image = _chromatic(image)
+        image = _grain(image, amount=palette.get("grain", 7.0))
+        image = _vignette(image)
     image.convert("RGB").save(out_path, quality=95)
     return out_path
 
