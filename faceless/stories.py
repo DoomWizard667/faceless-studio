@@ -149,6 +149,21 @@ IN_TOWN_STORIES = [
         "twist": "J'ai compris en fermant le carnet : les mots ne sont pas distribués chaque jour. Ils reviennent. Toujours vers celui qui n'a pas su les garder.",
         "closer": "Si vous vous souvenez du mot que vous avez dépensé aujourd'hui, écrivez-le en commentaire. Vérifiez-le demain.",
     },
+    {
+        "rule": "Dans cette ville, chaque mensonge vous rend un peu plus transparent.",
+        "small": "Le jardinier a nié avoir piétiné les fleurs. Ses mains ont blêmi pendant 2 secondes.",
+        "huge": "M. Rossi a menti sur son âge pendant 20 ans. Sa fille apprenait son prénom à ses profs.",
+        "friend": "Nina, ma meilleure amie, n'a jamais menti. À personne. Elle est la seule qu'on voit de loin la nuit.",
+        "test1": "Mardi, j'ai dit que j'avais révisé. Au miroir, mon cou a disparu jusqu'à 22h pile.",
+        "test2": "Hier, j'ai affronté le prof avec la vérité. Il m'a regardé dans les yeux et il a reculé.",
+        "twist": "J'ai compris en regardant la photo de classe : les adultes ne disparaissent pas à cause des mensonges. Ils disparaissent parce qu'on a arrêté de les regarder. La ville entière est devenue pâle le jour où les écrans ont remplacé les visages.",
+        "closer": "Ce soir, regardez quelqu'un 10 secondes sans écran. S'il vous regarde aussi, dites-le en commentaire.",
+        "extras": [
+            "Vendredi, j'ai croisé M. Rossi en pleine rue. Personne n'a levé les yeux. Il a traversé la foule comme un souffle.",
+            "La nuit, la ville compte ses habitants. Cette semaine, ils m'ont cherché 40 minutes. J'étais devant tout le monde.",
+            "Cette nuit, Nina a frappé à ma fenêtre. Au 4e étage. Sans escalier. Et je la voyais à peine.",
+        ],
+    },
 ]
 
 IN_TOWN_EXTRA_BEATS = [
@@ -161,7 +176,7 @@ IN_TOWN_EXTRA_BEATS = [
 def _in_town_story(topic: str, genre: str, rng: random.Random, length: str = "court") -> Story:
     data = dict(rng.choice(IN_TOWN_STORIES))
     if length == "1min":
-        extras = rng.sample(IN_TOWN_EXTRA_BEATS, 2)
+        extras = rng.sample(data.get("extras", IN_TOWN_EXTRA_BEATS), 2)
         base = [data["rule"], data["small"], data["huge"], "Sauf moi.", data["friend"],
                 data["test1"], data["test2"]] + extras + [data["twist"], data["closer"]]
     else:
