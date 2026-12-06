@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import random
 import re
 import sys
 from pathlib import Path
@@ -29,6 +30,12 @@ TOPIC_SEEDS = [
     "Ce colis est arrivé sans expéditeur. Il contenait des photos de mon salon.",
     "Le restaurant n'avait jamais de clients. Un soir, j'ai demandé pourquoi.",
 ]
+
+
+def _pick_seed(args) -> int:
+    """Seed explicite : --seed pour reproduire, sinon une graine fraiche a chaque run
+    (chaque generation raconte donc une histoire nouvelle, meme hors LLM)."""
+    return args.seed if getattr(args, "seed", None) is not None else random.randint(0, 2**31 - 1)
 
 
 def _slug(text: str) -> str:
@@ -80,6 +87,17 @@ def _prepare_images(images_dir: Path, style_dir: Path, sentences, size, style: s
     custom = sorted(images_dir.glob("*.png")) + sorted(images_dir.glob("*.jpg")) if images_dir.exists() else []
     if custom:
         return [fit_image(p, size, style_dir / p.name) for p in custom]
+    from . import muapi
+    if muapi.available():
+        from .config import MJ_STYLE_PRESETS
+
+        base = MJ_STYLE_PRESETS.get(style, "").split(" -- ")[0]
+        prompts = [e[-1] if isinstance(e, tuple) else e for e in sentences]
+        prompts = [pp.strip().strip(".") for pp in prompts]
+        generated = muapi.generate_images(prompts, style_dir.parent / "muapi_images", size, style_suffix=base)
+        if generated:
+            print(f"   MuAPI : {len(generated)} images generees")
+            return [fit_image(p, size, style_dir / p.name) for p in generated]
     if comfy and comfy_dir is not None:
         from .imggen import generate_images
         from .config import MJ_STYLE_PRESETS
@@ -108,7 +126,8 @@ def cmd_ideas(args):
 
 
 def cmd_story(args):
-    story = generate_story(args.topic, genre=args.genre, use_llm=args.llm, seed=args.seed,
+    seed = _pick_seed(args)
+    story = generate_story(args.topic, genre=args.genre, use_llm=args.llm, seed=seed,
                            length=getattr(args, "length", "court"))
     out_dir = save_story(story, Path(args.outdir) / _slug(args.topic))
     print(f"Histoire enregistrée dans {out_dir}")
@@ -199,11 +218,12 @@ def _estimate_from_audio(voice_path, text):
 
 def cmd_pipeline(args):
     load_env()
-    story = generate_story(args.topic, genre=args.genre, use_llm=args.llm, seed=args.seed,
+    seed = _pick_seed(args)
+    story = generate_story(args.topic, genre=args.genre, use_llm=args.llm, seed=seed,
                            length=getattr(args, "length", "court"))
     out_dir = Path(args.outdir) / _slug(args.topic)
     save_story(story, out_dir)
-    print(f"[1/4] Histoire prête → {out_dir / 'story.txt'}")
+    print(f"[1/4] Histoire inédite prête (seed {seed}) → {out_dir / 'story.txt'}")
     voice_path = out_dir / "voice.mp3"
     print("[2/4] Voix off...")
     segments = synthesize(story.text, voice_path, voice=args.voice_name, engine=getattr(args, "tts", None))
@@ -248,11 +268,13 @@ def cmd_agents(args):
     print("🎬 Réalisateur : assemblement de l'équipe d'agents")
     print("   Créateurs : Scripteur · VoixOff · Artiste · Monteur")
     print("   Qualité  : Histoire · Voix · Visuels · Synchro · Rendu")
+    seed = _pick_seed(args)
+    print(f"   Graine : {seed} (histoire inédite à chaque run)")
     ok = realisateur.produce(
         {
             "topic": args.topic,
             "genre": args.genre,
-            "seed": args.seed,
+            "seed": seed,
             "attempt": 0,
             "use_llm": args.llm,
             "formats": args.formats,
@@ -281,6 +303,31 @@ def cmd_qcvideo(args):
 
     code = main_audit(args.dir, frames=args.frames)
     raise SystemExit(code)
+
+
+def cmd_muapi(args):
+    """Génère un asset image via MuAPI (test de clé ou visuel à l'unité)."""
+    from . import muapi
+
+    load_env()
+    if not muapi.available():
+        print("❌ MUAPI_API_KEY absente — ajoutez-la dans .env (voir .env.example)")
+        raise SystemExit(1)
+    w, h = (int(x) for x in str(args.size).lower().split("x"))
+    aspect = args.ratio or muapi._aspect_ratio((w, h))
+    endpoint = args.model or muapi.env("MUAPI_MODEL", muapi.DEFAULT_T2I)
+    print(f"🎨 MuAPI {endpoint} ({aspect}) …")
+    paths = muapi.generate_images(
+        [args.prompt], Path(args.out).resolve().parent,
+        (w, h), model=endpoint,
+    )
+    if not paths:
+        print("❌ Génération échouée (voir message ci-dessus)")
+        raise SystemExit(1)
+    if str(args.out) != str(paths[0]):
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(paths[0]).replace(args.out)
+    print(f"✅ Image écrite : {args.out}")
 
 
 def _upsert_env_lines(updates: dict) -> Path:
@@ -483,6 +530,14 @@ def build_parser() -> argparse.ArgumentParser:
     setup_p.add_argument("--api-key", default=None, help="Clé API (clé unifiée 'freellmapi-…' ou 'ollama')")
     setup_p.add_argument("--model", default="auto", help="Modèle ('auto' laisse le routeur choisir)")
     setup_p.set_defaults(func=cmd_llmsetup)
+
+    muapi_p = sub.add_parser("muapi", help="Générer un asset via MuAPI (images IA — protocole Open-Generative-AI)")
+    muapi_p.add_argument("--prompt", required=True, help="Prompt de l'image")
+    muapi_p.add_argument("--out", default="muapi_out.png", help="Fichier de sortie (.png)")
+    muapi_p.add_argument("--model", default=None, help="Endpoint MuAPI (défaut : MUAPI_MODEL ou flux-dev-image)")
+    muapi_p.add_argument("--ratio", default=None, choices=["9:16", "16:9", "1:1"], help="Ratio forcé (défaut : auto selon --size)")
+    muapi_p.add_argument("--size", default="1080x1920", help="Taille cible WxH (déduit le ratio si --ratio absent)")
+    muapi_p.set_defaults(func=cmd_muapi)
 
     return parser
 

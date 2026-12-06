@@ -90,7 +90,19 @@ class Artiste(Agent):
             paths = []
             if files:
                 paths = [fit_image(p, target, scene_dir / p.name) for p in files]
-            elif context.get("comfy"):
+            else:
+                from .. import muapi
+                if muapi.available():
+                    from ..config import MJ_STYLE_PRESETS
+
+                    base = MJ_STYLE_PRESETS.get(style, "").split(" -- ")[0]
+                    prompts = [s.strip().strip(".") for _, _, s in sentences]
+                    generated = muapi.generate_images(
+                        prompts, out_dir / f"muapi_{label}", target, style_suffix=base
+                    )
+                    if generated:
+                        paths = [fit_image(p, target, scene_dir / p.name) for p in generated]
+            if not paths and context.get("comfy"):
                 from ..imggen import generate_images
                 from ..config import MJ_STYLE_PRESETS
 

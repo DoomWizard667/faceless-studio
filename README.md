@@ -51,10 +51,18 @@ python -m faceless.cli pipeline --topic "..." --length 1min --formats v
 ```
 
 Options autonomes : `--tts auto|edge|piper|elevenlabs` (Piper = voix locale offline,
-licence MIT, commerciale), `--comfy` (images via un serveur ComfyUI local si lancé,
-sinon placeholders procéduraux) et `--bg-video video.mp3|mp4` (fond type gameplay en
-boucle, style split-screen « brainrot » : recadré cover, assombri sous la voix et les
-sous-titres — le texte reste le héros de l'écran).
+licence MIT, commerciale), `--comfy` (images via un serveur ComfyUI local si lancé),
+`--bg-video video.mp3|mp4` (fond type gameplay en boucle, style split-screen « brainrot » :
+recadré cover, assombri sous la voix et les sous-titres — le texte reste le héros de l'écran)
+et la **clé MuAPI** dans `.env` (visuels IA cloud type Flux — voir « Écosystème »).
+
+**Priorité des moteurs d'images** : vos images custom (`--images`) → MuAPI (si `MUAPI_API_KEY`)
+→ ComfyUI (si lancé + `--comfy`) → placeholders procéduraux intégrés. Sans aucune clé ni serveur,
+tout reste 100 % gratuit et fonctionnel.
+
+**Histoires toujours inédites** : chaque run `pipeline` / `agents` tire une graine fraîche
+(la graine s'affiche, et `--seed N` permet de reproduire une histoire à l'identique). Via
+FreeLLMAPI/Ollama (`--llm`), le scripteur écrit en plus une histoire réellement unique à chaque fois.
 
 Chaque vidéo est produite par une équipe spécialisée, supervisée par un `Réalisateur` :
 
@@ -159,6 +167,7 @@ Le pipeline est modulaire et s'appuie sur des projets open source, avec repli au
 | Alignement sous-titres | [m-bain/WhisperX](https://github.com/m-bain/whisperX) via faster-whisper (26k★) | BSD-2 | Timings mot-à-mot **réels** mesurés sur l'audio (Piper, ElevenLabs, voix réutilisées) | idem |
 | Histoires LLM local | [ollama/ollama](https://github.com/ollama/ollama) (189k★) | MIT | Histoires uniques 100 % offline | `ollama pull mistral` puis `.env` (voir `.env.example`) |
 | Scripteur LLM gratuit massif | [tashfeenahmed/freellmapi](https://github.com/tashfeenahmed/freellmapi) (62k★) | MIT | Agrège les **tiers gratuits** de 87 providers (~10 Md tokens/mois) derrière **un seul endpoint OpenAI-compatible** : routing automatique, failover 429/5xx, rotation de clés | Installer (Docker), ajouter ses clés providers gratuites, `.env` (voir ci-dessous) |
+| Images IA cloud | [Anil-matcha/Open-Generative-AI](https://github.com/Anil-matcha/Open-Generative-AI) (MIT) | MIT | Studio self-hosté 800+ modèles (Flux, Kling, Sora, Veo…) ; son protocole MuAPI est **réimplémenté en Python** dans `faceless/muapi.py` : une clé `MUAPI_API_KEY` suffit pour générer les visuels de chaque scène | clé dans `.env` (sinon ComfyUI/placeholders) |
 | Images IA locales | [comfyanonymous/ComfyUI](https://github.com/comfyanonymous/ComfyUI) (150k★) | GPL-3.0 | Génération d'images (style cartoon/roblox) via `--comfy` | Lancer ComfyUI puis `--comfy` |
 | Style « In This Town » | [vladgermanyuk/in-this-town](https://github.com/vladgermanyuk/in-this-town) | MIT | Référence du format 1 phrase → short blocky 1080×1920 : structure rule-story et cadence reproduites dans le genre `in_this_town` et le style `blocky_town` (code original, aucune copie) | déjà intégré |
 | Bible de réalisation reels | [playlikemen/roblox-reels-skill](https://github.com/playlikemen/roblox-reels-skill) | MIT | Règles mesurées sur des reels viraux Roblox (1 plan/phrase, aucun plan statique, stickers synchronisés au mot, visage réservé au climax) → transposées dans `MOTIF_CYCLE`, `_sticker_clips` et `_blocky_face_scene` | déjà intégré |
