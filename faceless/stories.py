@@ -62,6 +62,29 @@ BEAT_TEMPLATES = {
     ],
 }
 
+LONG_BEATS = {
+    "horreur": [
+        "Hier, j'ai retrouvé une trace de pas {lieu}, une taille en dessous de la mienne.",
+        "Cette nuit, la même porte que j'avais fermée à clé était grande ouverte. Encore.",
+        "Et ce soir, en rentrant, quelque chose a cliqué derrière moi. Un verrou que je n'ai jamais installé.",
+    ],
+    "revanche": [
+        "Chaque document que je récoltais racontait une version différente de la vérité.",
+        "Il a fini par comprendre. Mais ce jour-là, il était déjà trop tard pour reculer.",
+        "Ce matin-là, son bureau était vide. Sauf la lettre de démission, signée de ma main.",
+    ],
+    "mystere": [
+        "J'ai demandé de l'aide autour de moi. Plus personne ne voulait en parler.",
+        "Le dernier colis ne contenait qu'un miroir. Et mon reflet n'était pas le mien.",
+        "Hier, la police est repartie avec mes photos. Et l'adresse d'une maison que je ne connais pas.",
+    ],
+    "malaise": [
+        "J'ai vérifié les registres. Son nom n'apparaissait nulle part, nulle part du tout.",
+        "Ce matin, sa voiture était revenue sur le parking. Avec son manteau sur le siège.",
+        "Et son écran de veille affichait notre open space. Filmé pendant la nuit, depuis mon bureau.",
+    ],
+}
+
 ENDINGS = [
     "Et je n'ai plus jamais reparlé de cette histoire. Jusqu'à aujourd'hui.",
     "Ce que j'ai compris ensuite a tout changé. Tout.",
@@ -135,21 +158,24 @@ def _sentences_from_text(text: str) -> list:
     return [p.strip() for p in parts if p.strip()]
 
 
-def _offline_story(topic: str, genre: str, rng: random.Random) -> Story:
+def _offline_story(topic: str, genre: str, rng: random.Random, length: str = "court") -> Story:
     when = rng.choice(WHEN)
     place = rng.choice(PLACE)
     action = rng.choice(ACTION)
     hook = rng.choice(HOOK_TEMPLATES).format(quand=when, action=action, lieu=place)
     beats = list(BEAT_TEMPLATES[genre])
+    if length == "1min":
+        beats = beats + list(LONG_BEATS.get(genre, []))
     rng.shuffle(beats)
-    mid = [b.format(quand=when, lieu=place) for b in beats[:4]]
+    count = len(beats) if length == "1min" else 4
+    mid = [b.format(quand=when, lieu=place) for b in beats[:count]]
     ending = rng.choice(ENDINGS)
     topic_label = topic if len(topic) <= 60 else topic[:57] + "..."
     sentences = [hook] + mid + [ending]
     return Story(topic=topic, genre=genre, title=topic_label, sentences=sentences)
 
 
-def generate_story(topic: str, genre: str = "horreur", use_llm: bool = False, seed: int | None = None) -> Story:
+def generate_story(topic: str, genre: str = "horreur", use_llm: bool = False, seed: int | None = None, length: str = "court") -> Story:
     genre = genre if genre in GENRES else "horreur"
     rng = random.Random(seed)
     api_key = env("LLM_API_KEY")
@@ -166,4 +192,4 @@ def generate_story(topic: str, genre: str = "horreur", use_llm: bool = False, se
         sentences = _sentences_from_text(response)
         if len(sentences) >= 3:
             return Story(topic=topic, genre=genre, title=topic[:60], sentences=sentences)
-    return _offline_story(topic, genre, rng)
+    return _offline_story(topic, genre, rng, length=length)

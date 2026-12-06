@@ -32,6 +32,16 @@ PALETTES = {
         "fog": (80, 92, 150),
         "shadow": (6, 7, 14),
     },
+    "roblox_cartoon": {
+        "stops": [(24, 32, 78), (48, 96, 178), (78, 158, 224), (110, 196, 130), (244, 208, 92)],
+        "accent": (255, 120, 52),
+        "glow": (255, 232, 120),
+        "wash": (120, 214, 255),
+        "fog": (150, 190, 228),
+        "shadow": (16, 22, 46),
+        "grain": 5,
+        "saturation": 1.38,
+    },
     "night_pov": {
         "stops": [(4, 6, 14), (10, 18, 38), (18, 32, 58), (34, 52, 84), (96, 122, 154)],
         "accent": (238, 72, 80),
@@ -816,7 +826,7 @@ def render_placeholder(
         image = _light_shaft(image, palette["accent"], palette.get("glow", palette["accent"]), rng)
 
     image = _bokeh(image, [palette["accent"], palette.get("glow", palette["accent"]), palette.get("wash", (140, 180, 255))], rng)
-    image = ImageEnhance.Color(image).enhance(1.22)
+    image = ImageEnhance.Color(image).enhance(palette.get("saturation", 1.22))
     image = _grade(image, palette)
     image = _bloom(image, threshold=180)
     image = _chromatic(image)

@@ -43,6 +43,16 @@ python -m faceless.cli pipeline --topic "L'agenda de ma grand-mère" --formats v
 python -m faceless.cli agents --topic "L'agenda de ma grand-mère" --formats vh
 ```
 
+Pour des vidéos d'**1 minute** (~160 mots, le format TikTok optimal) :
+
+```bash
+python -m faceless.cli pipeline --topic "..." --length 1min --formats v
+```
+
+Options autonomes : `--tts auto|edge|piper|elevenlabs` (Piper = voix locale offline,
+licence MIT, commerciale) et `--comfy` (images via un serveur ComfyUI local si lancé,
+sinon placeholders procéduraux).
+
 Chaque vidéo est produite par une équipe spécialisée, supervisée par un `Réalisateur` :
 
 | Agent | Rôle |
@@ -129,10 +139,28 @@ Un auditeur analyse chaque MP4 : durée vs audio, résolution, fps, frames écha
 ## Personnalisation
 
 - **Voix** : `--voice-name fr-FR-VivienneMultilingualNeural` (liste complète : `edge-tts --list-voices`), ou ElevenLabs via `.env`
-- **Style visuel** : `--style dark_cinematic | office_revanche | liminal_night | ember | night_pov` (night_pov = POV nuit froide, grain VHS, accent rouge — calibré sur les formats viraux actuels de la niche)
+- **Style visuel** : `--style dark_cinematic | office_revanche | liminal_night | ember | night_pov | roblox_cartoon` (night_pov = POV nuit froide VHS ; roblox_cartoon = couleurs vives type Roblox/3D cartoon, pour la niche gaming/créepypasta)
 - **Sous-titres** : désactivables avec `--no-captions` — police virale intégrée (Luckiest Guy), remplaçable via `assets/fonts/` (voir `assets/fonts/CREDITS.md`)
 - **Musique** : `--music auto | none | fichier.mp3` (pistes CC0 incluses dans `assets/music/`)
 - **Steps suivants conseillés** : remplacer les placeholders par des images Midjourney (voir ci-dessus) pour un rendu pro
+
+## Écosystème open source intégré
+
+Le pipeline est modulaire et s'appuie sur des projets open source, avec repli automatique :
+
+| Brique | Projet | Licence | Rôle | Activer |
+|---|---|---|---|---|
+| Voix locale | [rhasspy/piper](https://github.com/rhasspy/piper) (11k★) | MIT | TTS offline commercialement safe, `--tts piper` | `pip install -r requirements-local.txt` (voix auto-téléchargée dans `assets/piper/`) |
+| Alignement sous-titres | [m-bain/WhisperX](https://github.com/m-bain/whisperX) via faster-whisper (26k★) | BSD-2 | Timings mot-à-mot **réels** mesurés sur l'audio (Piper, ElevenLabs, voix réutilisées) | idem |
+| Histoires LLM local | [ollama/ollama](https://github.com/ollama/ollama) (189k★) | MIT | Histoires uniques 100 % offline | `ollama pull mistral` puis `.env` (voir `.env.example`) |
+| Images IA locales | [comfyanonymous/ComfyUI](https://github.com/comfyanonymous/ComfyUI) (150k★) | GPL-3.0 | Génération d'images (style cartoon/roblox) via `--comfy` | Lancer ComfyUI puis `--comfy` |
+
+Projets étudiés comme **références d'architecture** (aucun code copié, licences incompatibles) :
+[OpenMontage](https://github.com/OpenMontageInc/OpenMontage) (AGPL-3.0, 86k★ — orchestration agentique,
+storyboard → clips → timeline), [MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo)
+(MIT, 148k★ — génération par lot, providers), [ShortGPT](https://github.com/RayVentura/ShortGPT)
+(MIT, 8k★). Prochaines briques candidates avec GPU : LTX-Video (Apache-2.0, image-to-video) et
+MusicGen (MIT, musique générée locale).
 
 ## Workflow recommandé (chaîne)
 

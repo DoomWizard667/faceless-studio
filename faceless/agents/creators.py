@@ -22,6 +22,7 @@ class Scripteur(Agent):
             genre=context.get("genre", "horreur"),
             use_llm=context.get("use_llm", False),
             seed=seed,
+            length=context.get("length", "court"),
         )
         words = len(re.findall(r"\S+", story.text))
         sentences = [s.strip() for s in re.split(r"(?<=[.!?…])\s+", story.text) if s.strip()]
@@ -50,9 +51,10 @@ class VoixOff(Agent):
             segments = _estimate_segments(voice_path, text)
             note = f"voix existante réutilisée ({duration:.1f}s), timings estimés"
         else:
-            segments = synthesize(text, voice_path, voice=context.get("voice_name"))
+            segments = synthesize(text, voice_path, voice=context.get("voice_name"),
+                                  engine=context.get("tts_engine"))
             duration = segments["sentences"][-1][1] if segments["sentences"] else 0.0
-            note = f"voix générée ({duration:.1f}s), timings Edge-TTS"
+            note = f"voix générée ({duration:.1f}s), timings alignés"
         audio_duration = context.get("audio_duration") or duration
         return AgentResult(
             ok=True,
@@ -88,7 +90,16 @@ class Artiste(Agent):
             paths = []
             if files:
                 paths = [fit_image(p, target, scene_dir / p.name) for p in files]
-            else:
+            elif context.get("comfy"):
+                from ..imggen import generate_images
+                from ..config import MJ_STYLE_PRESETS
+
+                base = MJ_STYLE_PRESETS.get(style, "").split(" -- ")[0]
+                prompts = [s.strip().strip(".") for _, _, s in sentences]
+                generated = generate_images(prompts, out_dir / f"comfy_{label}", target, style_suffix=base)
+                if generated:
+                    paths = [fit_image(p, target, scene_dir / p.name) for p in generated]
+            if not paths:
                 for i, (_, _, sentence) in enumerate(sentences):
                     paths.append(
                         render_placeholder(

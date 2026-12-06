@@ -115,14 +115,47 @@ def _elevenlabs_speak(text: str, voice: str, out_path: Path) -> list:
     return []
 
 
-def synthesize(text: str, out_path: str | Path, voice: str | None = None) -> dict:
+def _realign_words(audio_path: Path, text: str) -> list | None:
+    """Timings réels via faster-whisper si disponible (Piper, ElevenLabs, MP3 réutilisé)."""
+    from .timing import align_words
+
+    return align_words(audio_path, text=text)
+
+
+def synthesize(text: str, out_path: str | Path, voice: str | None = None, engine: str | None = None) -> dict:
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    api_key = env("ELEVENLABS_API_KEY")
-    if api_key:
-        words = _elevenlabs_speak(text, voice or env("ELEVENLABS_VOICE", "pFZP5JQG7iQjIQuC4Bku"), out_path)
-    else:
-        words = asyncio.run(_edge_speak(text, voice or DEFAULT_VOICE, out_path))
+    engine = engine or env("TTS_ENGINE", "auto")
+    words = None
+    used_local = False
+
+    if engine in ("piper", "auto"):
+        try:
+            from .tts_piper import piper_speak
+
+            piper_speak(text, out_path, voice or env("PIPER_VOICE", "fr_FR-tom-medium"))
+            used_local = True
+        except Exception as error:
+            if engine == "piper":
+                raise
+            print(f"[tts] Piper indisponible ({error}) → Edge-TTS")
+
+    if not used_local and engine == "elevenlabs":
+        api_key = env("ELEVENLABS_API_KEY")
+        if not api_key:
+            raise RuntimeError("TTS_ENGINE=elevenlabs mais ELEVENLABS_API_KEY absente")
+        _elevenlabs_speak(text, voice or env("ELEVENLABS_VOICE", "pFZP5JQG7iQjIQuC4Bku"), out_path)
+    elif not used_local:
+        api_key = env("ELEVENLABS_API_KEY")
+        if api_key and engine == "auto":
+            words = _elevenlabs_speak(text, voice or env("ELEVENLABS_VOICE", "pFZP5JQG7iQjIQuC4Bku"), out_path)
+        else:
+            words = asyncio.run(_edge_speak(text, voice or DEFAULT_VOICE, out_path))
+
+    if used_local or not words:
+        realigned = _realign_words(out_path, text)
+        if realigned:
+            words = realigned
     if words:
         return _build_segments(text, words)
     return _estimate_segments(out_path, text)

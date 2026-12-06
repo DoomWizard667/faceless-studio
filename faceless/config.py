@@ -28,6 +28,10 @@ MJ_STYLE_PRESETS = {
         "night photography, empty corridor, fluorescent flicker, liminal space, "
         "uncanny atmosphere, cinematic still"
     ),
+    "roblox_cartoon": (
+        "roblox style blocky 3d render, low-poly voxel characters, bright saturated colors, "
+        "soft ambient occlusion, thick cartoon outlines, cinematic lighting, playful yet eerie, 3d animation still"
+    ),
     "night_pov": (
         "found footage night still, phone camera POV, near-black shadows, cold blue "
         "monochrome night, single signal red element, heavy VHS grain, urban darkness, "

@@ -75,10 +75,23 @@ def save_story(story, out_dir: Path) -> Path:
     return out_dir
 
 
-def _prepare_images(images_dir: Path, style_dir: Path, sentences, size, style: str) -> list:
+def _prepare_images(images_dir: Path, style_dir: Path, sentences, size, style: str,
+                    comfy: bool = False, comfy_dir: Path | None = None) -> list:
     custom = sorted(images_dir.glob("*.png")) + sorted(images_dir.glob("*.jpg")) if images_dir.exists() else []
     if custom:
         return [fit_image(p, size, style_dir / p.name) for p in custom]
+    if comfy and comfy_dir is not None:
+        from .imggen import generate_images
+        from .config import MJ_STYLE_PRESETS
+
+        base = MJ_STYLE_PRESETS.get(style, "").split(" -- ")[0]
+        prompts = [e[-1] if isinstance(e, tuple) else e for e in sentences]
+        prompts = [pp.strip().strip(".") for pp in prompts]
+        generated = generate_images(prompts, comfy_dir, size, style_suffix=base)
+        if generated:
+            print(f"   ComfyUI : {len(generated)} images générées")
+            return [fit_image(p, size, style_dir / p.name) for p in generated]
+        print("   ComfyUI indisponible ou échec → placeholders procéduraux")
     paths = []
     for i, (_, _, sentence) in enumerate(sentences):
         paths.append(
@@ -95,7 +108,8 @@ def cmd_ideas(args):
 
 
 def cmd_story(args):
-    story = generate_story(args.topic, genre=args.genre, use_llm=args.llm, seed=args.seed)
+    story = generate_story(args.topic, genre=args.genre, use_llm=args.llm, seed=args.seed,
+                           length=getattr(args, "length", "court"))
     out_dir = save_story(story, Path(args.outdir) / _slug(args.topic))
     print(f"Histoire enregistrée dans {out_dir}")
     print("\n--- Histoire ---\n")
@@ -146,7 +160,7 @@ def cmd_video(args):
         segments = _estimate_from_audio(voice_path, text)
     else:
         print("Génération de la voix off...")
-        segments = synthesize(text, voice_path, voice=args.voice_name)
+        segments = synthesize(text, voice_path, voice=args.voice_name, engine=getattr(args, "tts", None))
     write_srt(segments["captions"] or segments["sentences"], out_dir / "captions.srt")
     write_srt(segments["sentences"], out_dir / "sentences.srt")
     _write_mj_prompts(segments["sentences"], args.style, out_dir)
@@ -160,7 +174,8 @@ def cmd_video(args):
             voice_path,
             segments,
             _prepare_images(Path(args.images) if args.images else Path("/nonexistent"),
-                            out_dir / f"images_{label}", segments["sentences"], target, args.style),
+                            out_dir / f"images_{label}", segments["sentences"], target, args.style,
+                            comfy=getattr(args, "comfy", False), comfy_dir=out_dir / f"comfy_{label}"),
             target,
             output,
             captions_on=not args.no_captions,
@@ -172,20 +187,25 @@ def cmd_video(args):
 
 
 def _estimate_from_audio(voice_path, text):
-    from .tts import _estimate_segments
+    from .timing import align_words
+    from .tts import _build_segments, _estimate_segments
 
+    words = align_words(Path(voice_path), text=text)
+    if words:
+        return _build_segments(text, words)
     return _estimate_segments(Path(voice_path), text)
 
 
 def cmd_pipeline(args):
     load_env()
-    story = generate_story(args.topic, genre=args.genre, use_llm=args.llm, seed=args.seed)
+    story = generate_story(args.topic, genre=args.genre, use_llm=args.llm, seed=args.seed,
+                           length=getattr(args, "length", "court"))
     out_dir = Path(args.outdir) / _slug(args.topic)
     save_story(story, out_dir)
     print(f"[1/4] Histoire prête → {out_dir / 'story.txt'}")
     voice_path = out_dir / "voice.mp3"
     print("[2/4] Voix off...")
-    segments = synthesize(story.text, voice_path, voice=args.voice_name)
+    segments = synthesize(story.text, voice_path, voice=args.voice_name, engine=getattr(args, "tts", None))
     write_srt(segments["captions"] or segments["sentences"], out_dir / "captions.srt")
     write_srt(segments["sentences"], out_dir / "sentences.srt")
     _write_mj_prompts(segments["sentences"], args.style, out_dir)
@@ -204,6 +224,8 @@ def cmd_pipeline(args):
                 segments["sentences"],
                 target,
                 args.style,
+                comfy=getattr(args, "comfy", False),
+                comfy_dir=out_dir / f"comfy_{label}",
             ),
             target,
             output,
@@ -238,6 +260,9 @@ def cmd_agents(args):
             "no_captions": args.no_captions,
             "no_sfx": args.no_sfx,
             "music": _resolve_music(args.music, _slug(args.topic)),
+            "tts_engine": getattr(args, "tts", None),
+            "length": getattr(args, "length", "court"),
+            "comfy": getattr(args, "comfy", False),
         },
         out_dir,
     )
@@ -271,6 +296,7 @@ def build_parser() -> argparse.ArgumentParser:
     story_p.add_argument("--genre", default="horreur", choices=GENRES)
     story_p.add_argument("--llm", action="store_true", help="Utiliser un LLM (clé API requise)")
     story_p.add_argument("--seed", type=int, default=None)
+    story_p.add_argument("--length", default="court", choices=["court", "1min"], help="durée cible de l'histoire")
     story_p.add_argument("--outdir", default="out")
     story_p.set_defaults(func=cmd_story)
 
@@ -285,6 +311,9 @@ def build_parser() -> argparse.ArgumentParser:
     video_p.add_argument("--no-captions", action="store_true")
     video_p.add_argument("--no-sfx", action="store_true", help="Désactiver le design sonore")
     video_p.add_argument("--music", default="auto", help="auto (piste CC0 par défaut) / none / fichier audio")
+    video_p.add_argument("--tts", default="auto", choices=["auto", "edge", "piper", "elevenlabs"], help="moteur de voix : auto (Piper local si dispo) / edge / piper / elevenlabs")
+    video_p.add_argument("--comfy", action="store_true", help="générer les images via un serveur ComfyUI local (COMFY_URL) sinon placeholders")
+    video_p.add_argument("--length", default="court", choices=["court", "1min"], help="durée cible de l'histoire")
     video_p.add_argument("--outdir", default="out")
     video_p.set_defaults(func=cmd_video)
 
@@ -300,6 +329,9 @@ def build_parser() -> argparse.ArgumentParser:
     pipe.add_argument("--no-captions", action="store_true")
     pipe.add_argument("--no-sfx", action="store_true", help="Désactiver le design sonore")
     pipe.add_argument("--music", default="auto", help="auto (piste CC0 par défaut) / none / fichier audio")
+    pipe.add_argument("--tts", default="auto", choices=["auto", "edge", "piper", "elevenlabs"], help="moteur de voix : auto (Piper local si dispo) / edge / piper / elevenlabs")
+    pipe.add_argument("--comfy", action="store_true", help="générer les images via un serveur ComfyUI local (COMFY_URL) sinon placeholders")
+    pipe.add_argument("--length", default="court", choices=["court", "1min"], help="durée cible de l'histoire")
     pipe.add_argument("--outdir", default="out")
     pipe.set_defaults(func=cmd_pipeline)
 
@@ -315,6 +347,9 @@ def build_parser() -> argparse.ArgumentParser:
     agents_p.add_argument("--no-captions", action="store_true")
     agents_p.add_argument("--no-sfx", action="store_true", help="Désactiver le design sonore")
     agents_p.add_argument("--music", default="auto", help="auto (piste CC0 par défaut) / none / fichier audio")
+    agents_p.add_argument("--tts", default="auto", choices=["auto", "edge", "piper", "elevenlabs"], help="moteur de voix : auto (Piper local si dispo) / edge / piper / elevenlabs")
+    agents_p.add_argument("--comfy", action="store_true", help="générer les images via un serveur ComfyUI local (COMFY_URL) sinon placeholders")
+    agents_p.add_argument("--length", default="court", choices=["court", "1min"], help="durée cible de l'histoire")
     agents_p.add_argument("--outdir", default="out")
     agents_p.set_defaults(func=cmd_agents)
 

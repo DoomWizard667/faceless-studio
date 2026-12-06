@@ -1,0 +1,5 @@
+# Dépendances optionnelles "100 % local / autonome" (tout fonctionne sans)
+# Installation : pip install -r requirements-local.txt
+piper-tts>=1.3.0          # voix off neurale locale, offline, MIT (voix fr via assets/piper)
+faster-whisper>=1.2.0     # alignement mot-à-mot réel des sous-titres, MIT
+av>=16,<19                # compatible faster-whisper (PyAV 19 a retiré metadata_errors)
