@@ -280,6 +280,44 @@ def cmd_qcvideo(args):
     raise SystemExit(code)
 
 
+def cmd_llmcheck(args):
+    """Vérifie que le scripteur LLM est joignable (FreeLLMAPI, Ollama, Mistral…)."""
+    import os
+
+    from .llm import llm_models, llm_smoke_test
+
+    load_env()
+    base_url = os.environ.get("LLM_BASE_URL", "").strip()
+    api_key = os.environ.get("LLM_API_KEY", "").strip()
+    model = os.environ.get("LLM_MODEL", "").strip()
+    if not base_url or not api_key:
+        print("❌ LLM_BASE_URL / LLM_API_KEY absents du .env.")
+        print("   Exemple FreeLLMAPI : LLM_BASE_URL=http://localhost:3001/v1")
+        raise SystemExit(1)
+    print(f"🔗 Endpoint : {base_url}  (modèle : {model or '(non défini)'})")
+    try:
+        models = llm_models(base_url, api_key)
+    except Exception as exc:
+        print(f"❌ /models injoignable : {exc}")
+        print("   → serveur lancé ? clé unifiée correcte ? port ouvert ?")
+        raise SystemExit(1)
+    print(f"✅ /models OK — {len(models)} modèles exposés")
+    shown = [m for m in models if m][: args.limit]
+    for m in shown:
+        print(f"   • {m}")
+    if len(models) > args.limit:
+        print(f"   … et {len(models) - args.limit} autres")
+    target = model or ("auto" if "auto" in models else (models[0] if models else ""))
+    if not args.no_call:
+        try:
+            reply = llm_smoke_test(base_url, api_key, target)
+            print(f"✅ Complétion de test (modèle '{target}') → {reply.strip()[:60]!r}")
+        except Exception as exc:
+            print(f"❌ /chat/completions en échec sur '{target}' : {exc}")
+            raise SystemExit(1)
+    print("🎉 Scripteur LLM opérationnel — utilisez --llm dans story / pipeline / agents.")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="faceless",
@@ -357,6 +395,11 @@ def build_parser() -> argparse.ArgumentParser:
     qc_p.add_argument("--dir", required=True, help="Dossier contenant les MP4 (ex: examples/demo)")
     qc_p.add_argument("--frames", type=int, default=8)
     qc_p.set_defaults(func=cmd_qcvideo)
+
+    llm_p = sub.add_parser("llmcheck", help="Tester la connexion au scripteur LLM (FreeLLMAPI, Ollama, Mistral…)")
+    llm_p.add_argument("--limit", type=int, default=10, help="Nombre de modèles à afficher")
+    llm_p.add_argument("--no-call", action="store_true", help="Lister les modèles sans complétion de test")
+    llm_p.set_defaults(func=cmd_llmcheck)
 
     return parser
 

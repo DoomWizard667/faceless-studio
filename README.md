@@ -153,6 +153,7 @@ Le pipeline est modulaire et s'appuie sur des projets open source, avec repli au
 | Voix locale | [rhasspy/piper](https://github.com/rhasspy/piper) (11k★) | MIT | TTS offline commercialement safe, `--tts piper` | `pip install -r requirements-local.txt` (voix auto-téléchargée dans `assets/piper/`) |
 | Alignement sous-titres | [m-bain/WhisperX](https://github.com/m-bain/whisperX) via faster-whisper (26k★) | BSD-2 | Timings mot-à-mot **réels** mesurés sur l'audio (Piper, ElevenLabs, voix réutilisées) | idem |
 | Histoires LLM local | [ollama/ollama](https://github.com/ollama/ollama) (189k★) | MIT | Histoires uniques 100 % offline | `ollama pull mistral` puis `.env` (voir `.env.example`) |
+| Scripteur LLM gratuit massif | [tashfeenahmed/freellmapi](https://github.com/tashfeenahmed/freellmapi) (62k★) | MIT | Agrège les **tiers gratuits** de 87 providers (~10 Md tokens/mois) derrière **un seul endpoint OpenAI-compatible** : routing automatique, failover 429/5xx, rotation de clés | Installer (Docker), ajouter ses clés providers gratuites, `.env` (voir ci-dessous) |
 | Images IA locales | [comfyanonymous/ComfyUI](https://github.com/comfyanonymous/ComfyUI) (150k★) | GPL-3.0 | Génération d'images (style cartoon/roblox) via `--comfy` | Lancer ComfyUI puis `--comfy` |
 
 Projets étudiés comme **références d'architecture** (aucun code copié, licences incompatibles) :
@@ -161,6 +162,33 @@ storyboard → clips → timeline), [MoneyPrinterTurbo](https://github.com/harry
 (MIT, 148k★ — génération par lot, providers), [ShortGPT](https://github.com/RayVentura/ShortGPT)
 (MIT, 8k★). Prochaines briques candidates avec GPU : LTX-Video (Apache-2.0, image-to-video) et
 MusicGen (MIT, musique générée locale).
+
+### Scripteur LLM gratuit : FreeLLMAPI
+
+[FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi) (MIT, 62k★) empile les **tiers gratuits**
+des grands fournisseurs (Google AI Studio, Groq, Mistral, OpenRouter, Cerebras, Cloudflare…) derrière
+un unique endpoint OpenAI-compatible. Votre projet (`llm.py`) parle déjà ce protocole : aucune
+modification de code nécessaire, il suffit de pointer le `.env` dessus.
+
+```bash
+# 1) Installer le routeur local (Docker requis)
+curl -fsSL https://freellmapi.co/install.sh | bash
+# 2) Ouvrir http://localhost:3001 → page "Keys" : coller vos clés providers gratuites
+#    (Google AI Studio, Groq et Mistral offrent des quotas généreux sans carte bancaire)
+#    puis copier la clé unifiée "freellmapi-…"
+# 3) Configurer .env :
+#    LLM_API_KEY=freellmapi-votre-cle-unifiee
+#    LLM_BASE_URL=http://localhost:3001/v1
+#    LLM_MODEL=auto          # le routeur choisit le meilleur modèle libre
+python -m faceless.cli llmcheck   # vérifie /models + une complétion de test
+python -m faceless.cli pipeline --topic "..." --llm --length 1min --tts piper
+```
+
+Limites honnêtes (documentées par le projet lui-même) : pas de modèles frontière, latence variable,
+quotas journaliers qui s'épuisent en fin de journée et se réinitialisent, usage **personnel**
+(expérimentation) — les CGU de chaque provider restent applicables. Pour une production sérieuse,
+gle Swap vers une API payante reste conseillé ; pour générer des scripts d'histoires gratuitement
+et à grande échelle, c'est aujourd'hui la meilleure option sans rien payer.
 
 ## Workflow recommandé (chaîne)
 
