@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass
 
 from .config import MJ_STYLE_PRESETS, env
-from .llm import llm_chat
+from .llm import llm_chat, resolve_llm
 
 GENRES = ["horreur", "revanche", "mystere", "malaise"]
 
@@ -178,18 +178,24 @@ def _offline_story(topic: str, genre: str, rng: random.Random, length: str = "co
 def generate_story(topic: str, genre: str = "horreur", use_llm: bool = False, seed: int | None = None, length: str = "court") -> Story:
     genre = genre if genre in GENRES else "horreur"
     rng = random.Random(seed)
-    api_key = env("LLM_API_KEY")
-    if use_llm and api_key:
-        response = llm_chat(
-            [
-                {"role": "system", "content": LLM_SYSTEM_PROMPT},
-                {"role": "user", "content": f"Sujet de l'histoire : {topic}"},
-            ],
-            base_url=env("LLM_BASE_URL", "https://api.mistral.ai/v1"),
-            api_key=api_key,
-            model=env("LLM_MODEL", "mistral-small-latest"),
-        )
-        sentences = _sentences_from_text(response)
-        if len(sentences) >= 3:
-            return Story(topic=topic, genre=genre, title=topic[:60], sentences=sentences)
+    if use_llm:
+        base_url, api_key, model = resolve_llm()
+        if api_key:
+            try:
+                response = llm_chat(
+                    [
+                        {"role": "system", "content": LLM_SYSTEM_PROMPT},
+                        {"role": "user", "content": f"Sujet de l'histoire : {topic}"},
+                    ],
+                    base_url=base_url,
+                    api_key=api_key,
+                    model=model,
+                )
+                sentences = _sentences_from_text(response)
+                if len(sentences) >= 3:
+                    return Story(topic=topic, genre=genre, title=topic[:60], sentences=sentences)
+            except Exception as exc:
+                print(f"⚠️  LLM injoignable ({exc}) — histoire générée hors-ligne")
+        elif not base_url.startswith("http://localhost") and not base_url.startswith("http://127.0.0.1"):
+            print("⚠️  Aucune clé LLM configurée — histoire générée hors-ligne (voir llmsetup)")
     return _offline_story(topic, genre, rng, length=length)

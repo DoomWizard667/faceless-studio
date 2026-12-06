@@ -280,21 +280,92 @@ def cmd_qcvideo(args):
     raise SystemExit(code)
 
 
-def cmd_llmcheck(args):
-    """Vérifie que le scripteur LLM est joignable (FreeLLMAPI, Ollama, Mistral…)."""
-    import os
+def _upsert_env_lines(updates: dict) -> Path:
+    """Met à jour ou crée .env avec les couples clé=valeur donnés."""
+    env_path = Path(".env")
+    lines = []
+    if env_path.exists():
+        lines = [l for l in env_path.read_text(encoding="utf-8").splitlines()]
+    new_keys = set(updates)
+    kept = []
+    for line in lines:
+        stripped = line.strip()
+        key = stripped.split("=", 1)[0].strip() if "=" in stripped else ""
+        if key in new_keys:
+            continue
+        kept.append(line)
+    for key, value in updates.items():
+        kept.append(f"{key}={value}")
+    env_path.write_text("\n".join(kept).rstrip("\n") + "\n", encoding="utf-8")
+    return env_path
 
-    from .llm import llm_models, llm_smoke_test
+
+def cmd_llmsetup(args):
+    """Configure le scripteur LLM (FreeLLMAPI, Ollama, Mistral…) et écrit .env."""
+    from .llm import detect_router, llm_models, llm_smoke_test
 
     load_env()
-    base_url = os.environ.get("LLM_BASE_URL", "").strip()
-    api_key = os.environ.get("LLM_API_KEY", "").strip()
-    model = os.environ.get("LLM_MODEL", "").strip()
-    if not base_url or not api_key:
-        print("❌ LLM_BASE_URL / LLM_API_KEY absents du .env.")
-        print("   Exemple FreeLLMAPI : LLM_BASE_URL=http://localhost:3001/v1")
+    import os
+
+    base_url = (args.url or os.environ.get("LLM_BASE_URL", "")).strip()
+    api_key = (args.api_key or os.environ.get("LLM_API_KEY", "")).strip()
+    if not base_url:
+        print("🔎 Aucun LLM_BASE_URL fourni — détection d'un routeur FreeLLMAPI local…")
+        base_url = detect_router() or ""
+        if base_url:
+            print(f"✅ Routeur détecté : {base_url}")
+        else:
+            print("❌ Aucun routeur local détecté (http://localhost:3001/v1, :31415).")
+            print("   Installez FreeLLMAPI : curl -fsSL https://freellmapi.co/install.sh | bash")
+            raise SystemExit(1)
+    if not api_key:
+        print("❌ Clé unifiée absente.")
+        print("   FreeLLMAPI → http://localhost:3001, page 'Keys', copiez la clé 'freellmapi-…'")
+        print("   Puis relancez : python -m faceless.cli llmsetup --api-key freellmapi-…")
         raise SystemExit(1)
-    print(f"🔗 Endpoint : {base_url}  (modèle : {model or '(non défini)'})")
+    model = (args.model or "auto").strip()
+    print(f"🔗 Endpoint : {base_url}  (modèle : {model})")
+    try:
+        models = llm_models(base_url, api_key)
+        print(f"✅ /models OK — {len(models)} modèles exposés")
+    except Exception as exc:
+        print(f"❌ /models injoignable : {exc}")
+        raise SystemExit(1)
+    try:
+        reply = llm_smoke_test(base_url, api_key, model)
+        print(f"✅ Complétion de test (modèle '{model}') → {reply.strip()[:60]!r}")
+    except Exception as exc:
+        print(f"❌ /chat/completions en échec sur '{model}' : {exc}")
+        raise SystemExit(1)
+    env_path = _upsert_env_lines(
+        {"LLM_API_KEY": api_key, "LLM_BASE_URL": base_url, "LLM_MODEL": model}
+    )
+    print(f"💾 Configuration écrite dans {env_path} :")
+    print(f"   LLM_BASE_URL={base_url}")
+    print(f"   LLM_MODEL={model}")
+    print("🎉 Scripteur LLM opérationnel — utilisez --llm dans story / pipeline / agents.")
+
+
+def cmd_llmcheck(args):
+    """Vérifie que le scripteur LLM est joignable (FreeLLMAPI, Ollama, Mistral…)."""
+    from .llm import llm_models, llm_smoke_test, resolve_llm
+
+    load_env()
+    base_url, api_key, model = resolve_llm()
+    if not api_key:
+        from .llm import detect_router
+
+        detected = detect_router()
+        if detected:
+            print(f"❌ Routeur FreeLLMAPI détecté ({detected}) mais clé unifiée absente.")
+            print("   Dashboard → page 'Keys' → copiez la clé 'freellmapi-…' puis :")
+            print("   python -m faceless.cli llmsetup --api-key freellmapi-…")
+        else:
+            print("❌ Aucune clé LLM (LLM_API_KEY) et aucun routeur FreeLLMAPI local détecté.")
+            print("   Configurez en une commande : python -m faceless.cli llmsetup --api-key freellmapi-…")
+        raise SystemExit(1)
+    origin = "auto-détecté" if "LLM_BASE_URL" not in __import__("os").environ else "configuré"
+    print(f"🔗 Endpoint : {base_url} ({origin})  (modèle : {model})")
     try:
         models = llm_models(base_url, api_key)
     except Exception as exc:
@@ -400,6 +471,12 @@ def build_parser() -> argparse.ArgumentParser:
     llm_p.add_argument("--limit", type=int, default=10, help="Nombre de modèles à afficher")
     llm_p.add_argument("--no-call", action="store_true", help="Lister les modèles sans complétion de test")
     llm_p.set_defaults(func=cmd_llmcheck)
+
+    setup_p = sub.add_parser("llmsetup", help="Configurer le scripteur LLM et écrire .env (FreeLLMAPI, Ollama, Mistral…)")
+    setup_p.add_argument("--url", default=None, help="Base URL OpenAI-compatible (défaut : auto-détection FreeLLMAPI)")
+    setup_p.add_argument("--api-key", default=None, help="Clé API (clé unifiée 'freellmapi-…' ou 'ollama')")
+    setup_p.add_argument("--model", default="auto", help="Modèle ('auto' laisse le routeur choisir)")
+    setup_p.set_defaults(func=cmd_llmsetup)
 
     return parser
 

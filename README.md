@@ -176,12 +176,15 @@ curl -fsSL https://freellmapi.co/install.sh | bash
 # 2) Ouvrir http://localhost:3001 → page "Keys" : coller vos clés providers gratuites
 #    (Google AI Studio, Groq et Mistral offrent des quotas généreux sans carte bancaire)
 #    puis copier la clé unifiée "freellmapi-…"
-# 3) Configurer .env :
-#    LLM_API_KEY=freellmapi-votre-cle-unifiee
-#    LLM_BASE_URL=http://localhost:3001/v1
-#    LLM_MODEL=auto          # le routeur choisit le meilleur modèle libre
+# 3) Configurer le .env automatiquement (le routeur local est auto-détecté) :
+python -m faceless.cli llmsetup --api-key freellmapi-votre-cle-unifiee
 python -m faceless.cli llmcheck   # vérifie /models + une complétion de test
 python -m faceless.cli pipeline --topic "..." --llm --length 1min --tts piper
+
+Le routeur est aussi **auto-détecté** au lancement : si un serveur FreeLLMAPI tourne sur
+`localhost:3001` (ou `:31415`, app bureau) et que `LLM_API_KEY` est vide, `--llm` l'utilise
+automatiquement avec le modèle `auto`. Hors-ligne ou en cas d'échec, repli silencieux sur
+le générateur d'histoires intégré (jamais de crash).
 ```
 
 Limites honnêtes (documentées par le projet lui-même) : pas de modèles frontière, latence variable,
