@@ -23,7 +23,7 @@ from .config import env
 
 BASE_URL = "https://api.muapi.ai"
 DEFAULT_T2I = "flux-dev-image"
-DEFAULT_I2V = "kling-video-v1-standard-image-to-video"
+DEFAULT_I2V = "kling-v2.1-standard-i2v"
 POLL_INTERVAL = 2.0
 POLL_MAX_ATTEMPTS = 150  # ~5 min par image, au-dela on abandonne proprement
 SUCCESS_STATUSES = {"completed", "succeeded", "success"}
@@ -77,6 +77,74 @@ def _poll(request_id: str, api_key: str, max_attempts: int = POLL_MAX_ATTEMPTS) 
         if status in FAILURE_STATUSES:
             raise RuntimeError(f"MuAPI generation failed: {result.get('error') or result.get('message')}")
     raise TimeoutError(f"MuAPI poll timeout (request {request_id})")
+
+
+def _upload_file(path: Path, api_key: str) -> str:
+    """Upload multipart (champ 'file'), comme uploadFile() du projet Open-Generative-AI."""
+    boundary = "----faceless7e5f"
+    payload = (
+        f"--{boundary}\r\n"
+        f"Content-Disposition: form-data; name=\"file\"; filename=\"{path.name}\"\r\n"
+        f"Content-Type: image/png\r\n\r\n"
+    ).encode() + path.read_bytes() + f"\r\n--{boundary}--\r\n".encode()
+    request = urllib.request.Request(
+        f"{BASE_URL}/api/v1/upload_file",
+        data=payload,
+        headers={"Content-Type": f"multipart/form-data; boundary={boundary}", "x-api-key": api_key},
+    )
+    with urllib.request.urlopen(request, timeout=120) as response:
+        data = json.loads(response.read())
+    url = data.get("url") or data.get("file_url") or (data.get("data") or {}).get("url")
+    if not url:
+        raise RuntimeError("MuAPI upload: pas d'URL retournee")
+    return url
+
+
+def generate_scene_clips(
+    image_paths: list,
+    out_dir: str | Path,
+    motion_prompts: list,
+    size: tuple,
+    model: str | None = None,
+    api_key: str | None = None,
+    duration: int = 5,
+) -> list | None:
+    """Anime chaque image de scene en clip video (image-to-video, ex. Kling 2.1).
+
+    Retourne la liste des MP4, ou None si aucune cle / echec — l'appelant garde
+    alors les placeholders animes proceduraux (avatar en marche).
+    """
+    key = (api_key or env("MUAPI_API_KEY") or os.environ.get("MUAPI_API_KEY") or "").strip()
+    if not key:
+        return None
+    endpoint = (model or env("MUAPI_I2V", DEFAULT_I2V)).strip().strip("/")
+    aspect = _aspect_ratio(size)
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    paths = []
+    try:
+        for index, (image_path, motion) in enumerate(zip(image_paths, motion_prompts), start=1):
+            dest = out_dir / f"scene_{index:02d}.mp4"
+            image_url = _upload_file(Path(image_path), key)
+            payload = {
+                "prompt": motion,
+                "image_url": image_url,
+                "aspect_ratio": aspect,
+                "duration": duration,
+            }
+            result = _submit(endpoint, payload, key)
+            request_id = result.get("request_id") if isinstance(result, dict) else None
+            if request_id:
+                result = _poll(request_id, key, max_attempts=POLL_MAX_ATTEMPTS * 3)
+            url = _extract_url(result) if isinstance(result, dict) else None
+            if not url:
+                raise RuntimeError("MuAPI i2v: pas d'URL de video dans le resultat")
+            paths.append(_download(url, dest))
+    except Exception as exc:  # noqa: BLE001 — repli silencieux voulu
+        print(f"   MuAPI i2v indisponible ({exc}) -> avatar anime procedural")
+        return None
+    return paths
 
 
 def _extract_url(result: dict) -> str | None:

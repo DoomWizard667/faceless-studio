@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import math
 import random
+import re
 import shutil
 import wave
 from pathlib import Path
@@ -14,13 +15,14 @@ from moviepy import (
     CompositeAudioClip,
     CompositeVideoClip,
     ImageClip,
+    VideoClip,
     VideoFileClip,
     vfx,
 )
 
 from .audiofx import build_sound_design
 from .captions import chunk_words_by_time, render_caption_png, render_karaoke_variants
-from .images import PALETTES
+from .images import PALETTES, pick_blocky_motif, render_actor_sprite
 
 
 def _scene_clip(image_path, size, start, duration, pan_sign, breath_phase=0.0):
@@ -114,6 +116,84 @@ def _particles(size, total, accent):
 
 
 STICKER_STYLES = {"blocky_town", "roblox_cartoon"}
+
+# Codes viraux In This Town : le personnage fait toujours une action (courir,
+# dribbler, parler) ; mots-cles de phrase -> action de l'avatar.
+MOTION_KEYWORDS = [
+    (r"cour|fuit|sprint|course|rapide|vite|derive", "run"),
+    (r"ballon|dribble|basket|sport|pratique|entraine", "dribble"),
+    (r"dit|dire|expli|demand|repond|r[eé]pond|parle|crie|murmure|compris", "talk"),
+]
+
+
+def _animated_scene_clip(mp4_path: Path, size: tuple, start: float, duration: float):
+    """Clip i2v (MuAPI/Kling) recadre cover a la taille cible et boucle s'il est
+    plus court que la scene — la scene entiere BOUGE (codes viraux)."""
+    clip = VideoFileClip(str(mp4_path))
+    scale = max(size[0] / clip.w, size[1] / clip.h)
+    clip = clip.resized(scale)
+    x0 = max(0, (clip.w - size[0]) / 2)
+    y0 = max(0, (clip.h - size[1]) / 2)
+    if clip.w > size[0] or clip.h > size[1]:
+        clip = clip.with_effects([
+            vfx.Crop(x1=min(clip.w, x0 + size[0]), y1=min(clip.h, y0 + size[1]))
+        ])
+    if clip.duration < duration:
+        clip = clip.with_effects([vfx.Loop(duration=duration)])
+    else:
+        clip = clip.subclipped(0, duration)
+    return clip.with_start(start).with_duration(duration)
+
+
+def _actor_action(text: str, index: int) -> str:
+    lowered = text.lower()
+    for pattern, action in MOTION_KEYWORDS:
+        if re.search(pattern, lowered):
+            return action
+    return "walk" if index % 2 == 0 else "talk"
+
+
+def _actor_clip(sentence_text: str, index: int, duration: float, size: tuple,
+                palette: dict, seed: int, t_offset: float):
+    """Overlay VideoClip : l'avatar "moi" anime (marche/course/dribble/gestes)
+    traverse la scene, pieds ancrés au sol, pop d'entree, ombre de contact."""
+    action = _actor_action(sentence_text, index)
+    h_px = int(size[1] * 0.36)
+    w_px = int(h_px * 0.95)
+    cache = {"t": None, "rgba": None}
+
+    def _draw(t):
+        if cache["t"] != t:
+            arr = np.asarray(render_actor_sprite(action, t, h_px, palette, seed))
+            cache["t"] = t
+            cache["rgba"] = arr
+        return cache["rgba"]
+
+    def frame(t):
+        return _draw(t)[..., :3].copy()
+
+    def mframe(t):
+        return _draw(t)[..., 3].astype(np.float64) / 255.0
+
+    clip = VideoClip(frame, duration=duration).with_mask(
+        VideoClip(mframe, is_mask=True, duration=duration)
+    )
+    floor_y = size[1] * 0.76
+    if action in ("walk", "run"):
+        direction = 1 if index % 2 == 0 else -1
+        speed = 1.0 if action == "walk" else 1.7
+
+        def pos(t):
+            prog = min(1.0, t * speed / max(duration, 0.1))
+            x = (size[0] + w_px) * prog - w_px if direction > 0 else size[0] - (size[0] + w_px) * prog
+            return (x, floor_y - h_px + 2 * math.sin(2 * math.pi * 0.8 * t))
+    else:
+        x0 = size[0] * (0.58 if index % 2 == 0 else 0.16)
+
+        def pos(t):
+            return (x0, floor_y - h_px + 3 * math.sin(2 * math.pi * 0.7 * t))
+
+    return clip.with_start(t_offset).with_duration(duration).with_position(pos)
 STICKER_POOL = ["???", "!!!", "+1", "?!", "NO WAY", "3H DU MATIN"]
 
 
@@ -275,7 +355,8 @@ def _fallback_caption_clips(segments, size, tmp_dir):
     return clips
 
 
-def _mixed_audio(voice_clip, total, scene_starts, sfx_on, out_dir, music_path=None):
+def _mixed_audio(voice_clip, total, scene_starts, sfx_on, out_dir, music_path=None,
+                 breath_starts: list | None = None):
     layers = [voice_clip] if voice_clip is not None else []
     music = None
     if music_path is not None:
@@ -289,7 +370,7 @@ def _mixed_audio(voice_clip, total, scene_starts, sfx_on, out_dir, music_path=No
     if not sfx_on:
         return voice_clip
     sfx_path = Path(out_dir) / "sfx.wav"
-    build_sound_design(total, scene_starts, sfx_path)
+    build_sound_design(total, scene_starts, sfx_path, breath_starts=breath_starts)
     layers.append(AudioFileClip(str(sfx_path)))
     return _merge_layers(layers, total)
 
@@ -319,6 +400,8 @@ def render_video(
     sfx_on: bool = True,
     music_path: str | Path | None = None,
     bg_video: str | Path | None = None,
+    huss_on: bool = False,
+    scene_videos: list | None = None,
 ) -> Path:
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -349,14 +432,22 @@ def render_video(
         scene_end = starts[i + 1] if i + 1 < len(sentences) else total
         duration = max(scene_end - scene_start, 0.6)
         image_path = image_paths[i % n_images]
-        clip = _scene_clip(
-            image_path,
-            size,
-            scene_start,
-            duration,
-            pan_sign=1 if i % 2 == 0 else -1,
-            breath_phase=0.9 * i,
-        )
+        scene_mp4 = None
+        if scene_videos:
+            candidate = Path(scene_videos[i % len(scene_videos)])
+            if candidate.exists():
+                scene_mp4 = candidate
+        if scene_mp4 is not None:
+            clip = _animated_scene_clip(scene_mp4, size, scene_start, duration)
+        else:
+            clip = _scene_clip(
+                image_path,
+                size,
+                scene_start,
+                duration,
+                pan_sign=1 if i % 2 == 0 else -1,
+                breath_phase=0.9 * i,
+            )
         if i == 0:
             d0 = max(clip.duration, 0.01)
             clip = clip.resized(lambda t, d0=d0: 1.0 + 0.22 * math.exp(-t / 0.35))
@@ -384,6 +475,19 @@ def render_video(
     if style in STICKER_STYLES and not bg_video:
         rng_stickers = random.Random(f"stickers-{out_path}")
         layers += _sticker_clips(sentences, size, caption_dir, accent, rng_stickers)
+        # avatar "moi" anime dans chaque scene (sauf gros plan visage) — codes viraux
+        rng_actors = random.Random(f"actors-{out_path}")
+        for i, (start, end, text) in enumerate(sentences):
+            if pick_blocky_motif(text, i + 1, rng_actors) == "blocky_face":
+                continue
+            scene_start = max(start, 0.0)
+            scene_end = starts[i + 1] if i + 1 < len(sentences) else total
+            dur = max(scene_end - scene_start, 0.6)
+            seed_actors = random.Random(f"avatar-{out_path}-{i}").randint(0, 2**31)
+            layers.append(
+                _actor_clip(text, i, dur, size, PALETTES.get(style, PALETTES["dark_cinematic"]),
+                            seed_actors, scene_start)
+            )
 
     if captions_on:
         words = segments.get("caption_words")
@@ -395,7 +499,8 @@ def render_video(
     layers.append(_progress_bar(total, size, accent))
 
     mixed = _mixed_audio(
-        audio if voice_path else None, total, [s for s in starts], sfx_on, out_path.parent, music_path
+        audio if voice_path else None, total, [s for s in starts], sfx_on, out_path.parent, music_path,
+        breath_starts=[s for s in starts[1:]] if huss_on else None,
     )
     final = CompositeVideoClip(layers, size=size).with_duration(total).with_audio(mixed)
     final = final.with_effects([vfx.FadeIn(0.4), vfx.FadeOut(0.7)])

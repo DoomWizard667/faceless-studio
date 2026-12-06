@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import random
 import re
 from pathlib import Path
 
@@ -1066,6 +1067,109 @@ def _motif_scene(image: Image.Image, motif: str, palette: dict, rng) -> Image.Im
         wash_img = _fog((width, height), fog_c, rng, strength=16, center=0.45, spread=0.38)
         scene = Image.alpha_composite(scene, wash_img)
     return scene
+
+
+def render_actor_sprite(action: str, t: float, h_px: int, palette: dict, seed: int = 7) -> Image.Image:
+    """Sprite RGBA anime du meme avatar (codes viraux In This Town : un seul
+    personnage "moi" reused partout, il bouge toujours - marche, dribble, course,
+    gestes - avec respiration, squash d'entree et ombre de contact."""
+    rng = random.Random(seed)  # look fixe : meme avatar dans toutes les scenes
+    width = int(h_px * 0.95)
+    img = Image.new("RGBA", (width, h_px), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    ink = palette.get("ink", (22, 26, 38))
+    skin = palette.get("skin", (246, 206, 120))
+    accent = palette.get("accent", (255, 148, 58))
+    wash = palette.get("wash", (255, 255, 255))
+    shadow = palette.get("shadow", (24, 28, 44))
+    lw = max(2, h_px // 60)
+    pop = 1.0 + 0.20 * math.exp(-t / 0.09)
+    s = pop * (1.0 + 0.012 * math.sin(2 * math.pi * 1.1 * t))
+    floor = h_px - int(h_px * 0.04)
+    H = int(h_px * 0.90)
+    head_s = int(H * 0.30 * s)
+    torso_h = int(H * 0.34 * s)
+    leg_h = max(int(H * 0.24), floor - int(H * 0.98))
+    torso_w = int(H * 0.26 * s)
+    head_w = int(head_s * 0.92)
+    arm_w = max(lw * 2, int(torso_w * 0.26))
+    cx = width // 2
+    shirt = _mix(accent, wash, 0.25)
+    leg_c = _mix(shadow, (70, 90, 140), 0.55)
+
+    freq = {"walk": 1.9, "run": 3.3, "dribble": 1.2, "talk": 0.9}.get(action, 1.2)
+    amp = int(H * {"walk": 0.10, "run": 0.20, "dribble": 0.05, "talk": 0.04}.get(action, 0.08))
+    ph = 2 * math.pi * freq * t
+    stride = amp * math.sin(ph)
+    lift = max(0.0, math.sin(ph)) * int(H * (0.10 if action == "run" else 0.05))
+    lift2 = max(0.0, -math.sin(ph)) * int(H * (0.10 if action == "run" else 0.05))
+    lean = int(H * {"run": 0.10, "walk": 0.03, "dribble": 0.0, "talk": 0.0}.get(action, 0.02) * (1 if math.pi else 1))
+
+    # ombre de contact au sol (ellipse souple qui suit le rebond)
+    sh_w = int(torso_w * (1.15 - 0.2 * abs(math.sin(ph))))
+    d.ellipse((cx - sh_w, floor - lw, cx + sh_w, floor + lw * 2), fill=(0, 0, 0, 70))
+
+    hip_y = floor - leg_h
+    torso_top = hip_y - torso_h
+    head_top = torso_top - head_s
+
+    def limb(x0, y0, x1, y1, wdt, color):
+        d.line((x0, y0, x1, y1), fill=color, width=wdt * 2)
+        r = wdt
+        d.ellipse((x1 - r, y1 - r, x1 + r, y1 + r), fill=color)
+
+    # jambes : plante de pied ancre au sol, foulee alternee
+    legw = max(lw * 2, int(torso_w * 0.16))
+    limb(cx - int(torso_w * 0.15), hip_y, cx - int(torso_w * 0.15) + int(stride * 0.7) + lean // 2,
+         floor - lift, legw, leg_c)
+    limb(cx + int(torso_w * 0.15), hip_y, cx + int(torso_w * 0.15) - int(stride * 0.7) + lean // 2,
+         floor - lift2, legw, leg_c)
+    # torse
+    d.rounded_rectangle((cx - torso_w // 2 + lean, torso_top, cx + torso_w // 2 + lean, hip_y + lw),
+                        radius=lw, fill=shirt, outline=ink, width=lw)
+    # bras
+    shoulder_y = torso_top + int(torso_h * 0.08)
+    arm_len = int(torso_h * 0.80)
+    if action == "dribble":
+        ball_h = abs(math.sin(2 * math.pi * 2.2 * t)) * int(H * 0.30)
+        hand_y = min(floor - int(H * 0.28) + int(ball_h * 0.4), shoulder_y + arm_len)
+        limb(cx + torso_w // 2 + lean, shoulder_y, cx + torso_w // 2 + arm_w + lean, hand_y, arm_w // 2 + lw, skin)
+        limb(cx - torso_w // 2 + lean, shoulder_y, cx - torso_w // 2 - arm_w + lean, shoulder_y + arm_len - int(H * 0.06), arm_w // 2 + lw, skin)
+        br = int(H * 0.09)
+        ball_y = hand_y + int(H * 0.12) + br
+        if ball_y + br > floor:
+            ball_y = floor - br
+        d.ellipse((cx + torso_w // 2 + arm_w - br, ball_y - br, cx + torso_w // 2 + arm_w + br, ball_y + br),
+                  fill=accent, outline=ink, width=lw)
+    else:
+        arm_swing = amp * (1.0 if action in ("walk", "run") else 0.5) * math.sin(ph + math.pi)
+        limb(cx - torso_w // 2 + lean, shoulder_y, cx - torso_w // 2 - arm_w // 2 + lean + int(arm_swing),
+             shoulder_y + arm_len, arm_w // 2 + lw, skin)
+        limb(cx + torso_w // 2 + lean, shoulder_y, cx + torso_w // 2 + arm_w // 2 + lean - int(arm_swing),
+             shoulder_y + arm_len - int(arm_swing * 0.4), arm_w // 2 + lw, skin)
+    # tete + visage (meme visage que les scenes : yeyes cubes, bouche calme)
+    head_box = (cx - head_w // 2 + lean, head_top, cx + head_w // 2 + lean, head_top + head_s)
+    _ink_box(d, head_box, skin, ink, lw, radius=lw)
+    eye_w = max(lw * 3, int(head_w * 0.16))
+    eye_h = int(eye_w * 0.9)
+    eye_y = head_top + int(head_s * 0.34)
+    blink = 1.0 - 0.85 * max(0.0, math.sin(2 * math.pi * 0.31 * t)) ** 12
+    eh = max(1, int(eye_h * blink))
+    mouth_open = int(head_w * 0.10 * (0.6 + 0.4 * math.sin(2 * math.pi * 2.1 * t))) if action == "talk" else 0
+    for sign in (-1, 1):
+        ex0 = cx + lean + sign * int(head_w * 0.22) - eye_w // 2
+        d.rectangle((ex0, eye_y, ex0 + eye_w, eye_y + eh), fill=(255, 255, 255), outline=ink, width=max(2, lw - 1))
+        if eh > 2:
+            pup = int(eye_w * 0.45)
+            px = ex0 + (eye_w - pup) // 2
+            py = eye_y + (eh - pup) // 2
+            d.rectangle((px, py, px + pup, py + pup), fill=ink)
+    mouth_y = head_top + int(head_s * 0.72)
+    if mouth_open:
+        d.ellipse((cx + lean - int(head_w * 0.10), mouth_y, cx + lean + int(head_w * 0.10), mouth_y + mouth_open + lw), fill=ink)
+    else:
+        d.line((cx + lean - int(head_w * 0.16), mouth_y, cx + lean + int(head_w * 0.16), mouth_y), fill=ink, width=max(2, lw - 1))
+    return img
 
 
 def render_placeholder(

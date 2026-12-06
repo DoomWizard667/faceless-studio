@@ -48,7 +48,28 @@ def _boom(duration: float = 1.0) -> np.ndarray:
     return (low * 0.8 + rumble) * envelope
 
 
-def build_sound_design(total: float, scene_starts: list, out_path: Path, seed: int = 11) -> Path:
+def _huss_breath(rng) -> np.ndarray:
+    """Souffle 'huss huss huss' : 3 bouffees de bruit passe-bande, expire fort.
+    Signature sonore du format viral In This Town."""
+    pieces = []
+    for k in range(3):
+        dur = 0.13 + 0.01 * k
+        m = int(dur * SR)
+        tt = np.arange(m) / SR
+        env = np.sin(np.pi * tt / dur) ** 1.5
+        noise = rng.standard_normal(m)
+        # passe-bande grossier : difference + moyenne glissante
+        noise = np.convolve(noise, np.ones(6) / 6, mode="same")
+        noise = np.diff(noise, prepend=0.0)
+        piece = noise * env
+        pieces.append(piece)
+        if k < 2:
+            pieces.append(np.zeros(int(0.07 * SR)))
+    return np.concatenate(pieces).astype(np.float32)
+
+
+def build_sound_design(total: float, scene_starts: list, out_path: Path, seed: int = 11,
+                       breath_starts: list | None = None) -> Path:
     rng = np.random.default_rng(seed)
     n = int(total * SR)
     t = np.arange(n) / SR
@@ -74,6 +95,12 @@ def build_sound_design(total: float, scene_starts: list, out_path: Path, seed: i
     for scene_start in scene_starts:
         if scene_start > 0.8:
             add(whoosh, scene_start - 0.35, 0.16)
+
+    if breath_starts:
+        huss = _huss_breath(rng)
+        for scene_start in breath_starts:
+            if 0.8 < scene_start < total - 2.0:
+                add(huss, scene_start + 0.10, 0.22)
 
     add(_boom(1.1), 0.05, 0.34)
     if total > 8:

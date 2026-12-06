@@ -128,6 +128,21 @@ alterné **combiné à une dérive verticale sinusoïdale** et une respiration d
 (fines + gros points flous), punch d'échelle d'ouverture, barre de progression, et sous-titres
 karaoké avec mot actif surligné, **pop d'échelle** et flottement vertical (style CapCut).
 
+### Personnages qui bougent (codes viraux « In This Town »)
+
+En styles blocky/cartoon, **le même avatar « moi » traverse chaque scène** en action réelle :
+marche, course, dribble de basket ou gestes de parole selon les mots de la phrase — foulée
+alternée, respiration, clignement, pop d'entrée (squash), **ombre de contact** au sol, pieds
+ancrés. C'est ce que font les reels viraux : la caméra glisse comme un drone et le personnage
+agit en permanence. En genre `in_this_town`, le **souffle « huss, huss, huss »** (signature
+sonore du format) est synthétisé entre les scènes.
+
+**Niveau au-dessus avec une clé** : `--animate` envoie chaque scène à un modèle
+image-to-video (Kling 2.1 via MuAPI — protocole d'[Open-Generative-AI](https://github.com/Anil-matcha/Open-Generative-AI))
+pour de **vrais clips 3D animés** (caméra drone, personnage qui court/dribble), recadrés cover
+et bouclés sur la durée de la scène. Sans clé, l'avatar procédural prend le relais — la vidéo
+reste animée et gratuite dans tous les cas.
+
 Le tout avec un **design sonore synthétisé** : ambiance sombre continue, whoosh à chaque
 transition de scène, boom d'impact à l'ouverture et à la chute (désactivable avec `--no-sfx`),
 et une **musique de fond libre de droits (CC0)** sélectionnée automatiquement selon le sujet
@@ -153,6 +168,7 @@ Un auditeur analyse chaque MP4 : durée vs audio, résolution, fps, frames écha
 - **Style visuel** : `--style dark_cinematic | office_revanche | liminal_night | ember | night_pov | roblox_cartoon | blocky_town` (night_pov = POV nuit froide VHS ; roblox_cartoon = couleurs vives type Roblox/3D cartoon ; blocky_town = ville cubique ensoleillée style « In This Town », personnages cubiques à visages dessinés)
 - **Stickers réaction** : activés automatiquement en `blocky_town` et `roblox_cartoon` — gros stickers CapCut (« ??? », « NO WAY », « 3H DU MATIN »…) qui poppent sur les scènes d'action, rotation légère et flottement
 - **Fond gameplay** : `--bg-video mon_gameplay.mp4` sur `video`, `pipeline` et `agents`
+- **Scènes 3D animées** : `--animate` (MuAPI i2v — Kling 2.1 ; sans clé, avatar procédural animé)
 - **Sous-titres** : désactivables avec `--no-captions` — police virale intégrée (Luckiest Guy), remplaçable via `assets/fonts/` (voir `assets/fonts/CREDITS.md`)
 - **Musique** : `--music auto | none | fichier.mp3` (pistes CC0 incluses dans `assets/music/`)
 - **Steps suivants conseillés** : remplacer les placeholders par des images Midjourney (voir ci-dessus) pour un rendu pro

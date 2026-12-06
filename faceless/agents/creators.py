@@ -130,7 +130,16 @@ class Monteur(Agent):
     def run(self, context: dict) -> AgentResult:
         out_dir = Path(context["out_dir"])
         style = context.get("style", "dark_cinematic")
+        genre = context.get("genre", "horreur")
         outputs = {}
+        scene_videos = None
+        if context.get("animate"):
+            from ..cli import _prepare_scene_clips  # partage la meme logique
+
+            first_label, first_paths = next(iter(context["images"].items()))
+            first_size = VERTICAL if first_label == "9x16" else HORIZONTAL
+            sentences = context["segments"]["sentences"]
+            scene_videos = _prepare_scene_clips(first_paths, out_dir / "clips_9x16", sentences, first_size, True)
         for label, paths in context["images"].items():
             size = VERTICAL if label == "9x16" else HORIZONTAL
             output = out_dir / f"final_{label}.mp4"
@@ -145,6 +154,8 @@ class Monteur(Agent):
                 sfx_on=not context.get("no_sfx"),
                 music_path=context.get("music"),
                 bg_video=context.get("bg_video"),
+                huss_on=(genre == "in_this_town"),
+                scene_videos=scene_videos if label == "9x16" else None,
             )
             outputs[label] = str(output)
         return AgentResult(ok=True, artifacts={"outputs": outputs}, notes=[", ".join(f"{k} → {v}" for k, v in outputs.items())])

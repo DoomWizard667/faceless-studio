@@ -82,6 +82,40 @@ def save_story(story, out_dir: Path) -> Path:
     return out_dir
 
 
+MOTION_PROMPTS = [
+    (r"cour|fuit|sprint|course|rapide|vite|derive", "the blocky character runs across the scene, camera follows"),
+    (r"ballon|dribble|basket|sport|pratique|entraine", "the blocky character dribbles a basketball, camera slowly pushes in"),
+    (r"dit|dire|expli|demand|repond|parle|crie|murmure|compris", "the blocky character talks with hand gestures, camera glides like a drone"),
+]
+_MOTION_DEFAULT = "the blocky character walks calmly, camera glides like a drone, slow push-in"
+
+
+def _motion_prompt(sentence: str) -> str:
+    lowered = sentence.lower()
+    for pattern, prompt in MOTION_PROMPTS:
+        if re.search(pattern, lowered):
+            return f"Blocky toy 3D Roblox style, {prompt}, no text, no logos"
+    return f"Blocky toy 3D Roblox style, {_MOTION_DEFAULT}, no text, no logos"
+
+
+def _prepare_scene_clips(image_paths: list, out_dir: Path, sentences, size, animate: bool) -> list | None:
+    """Anime chaque scene en vrai clip video 3D via MuAPI i2v (--animate + cle).
+    Sans cle ou en cas d'echec : None -> avatar procedural anime (gratuit)."""
+    if not animate:
+        return None
+    from . import muapi
+    if not muapi.available():
+        print("   --animate : MUAPI_API_KEY absente -> avatar anime procedural (gratuit)")
+        return None
+    prompts = [e[-1] if isinstance(e, tuple) else e for e in sentences]
+    return muapi.generate_scene_clips(
+        [image_paths[i % len(image_paths)] for i in range(len(prompts))],
+        out_dir,
+        [_motion_prompt(pp) for pp in prompts],
+        size,
+    )
+
+
 def _prepare_images(images_dir: Path, style_dir: Path, sentences, size, style: str,
                     comfy: bool = False, comfy_dir: Path | None = None) -> list:
     custom = sorted(images_dir.glob("*.png")) + sorted(images_dir.glob("*.jpg")) if images_dir.exists() else []
@@ -184,6 +218,16 @@ def cmd_video(args):
     write_srt(segments["sentences"], out_dir / "sentences.srt")
     _write_mj_prompts(segments["sentences"], args.style, out_dir)
     music_path = _resolve_music(args.music, out_dir.name)
+    animate = getattr(args, "animate", False)
+    scene_clips_9x16 = None
+    if animate:
+        first_images = _prepare_images(Path(args.images) if args.images else Path("/nonexistent"),
+                                       out_dir / "images_9x16", segments["sentences"], VERTICAL, args.style,
+                                       comfy=getattr(args, "comfy", False), comfy_dir=out_dir / "comfy_9x16")
+        scene_clips_9x16 = _prepare_scene_clips(first_images, out_dir / "clips_9x16",
+                                                segments["sentences"], VERTICAL, animate)
+        if scene_clips_9x16:
+            print(f"   {len(scene_clips_9x16)} clips 3D animes (MuAPI i2v)")
     for label, size in _sizes(args.formats):
         target = VERTICAL if size[1] > size[0] else HORIZONTAL
         output = out_dir / f"final_{label}.mp4"
@@ -202,6 +246,8 @@ def cmd_video(args):
             sfx_on=not args.no_sfx,
             music_path=music_path,
             bg_video=getattr(args, "bg_video", None),
+            huss_on=(args.genre == "in_this_town"),
+            scene_videos=scene_clips_9x16 if target == VERTICAL else None,
         )
     print(f"Terminé : {out_dir}")
 
@@ -232,6 +278,18 @@ def cmd_pipeline(args):
     _write_mj_prompts(segments["sentences"], args.style, out_dir)
     print("[3/4] Images + rendu...")
     music_path = _resolve_music(args.music, _slug(args.topic))
+    animate = getattr(args, "animate", False)
+    scene_clips_9x16 = None
+    if animate:
+        first_images = _prepare_images(
+            Path(args.images) if args.images else Path("/nonexistent"),
+            out_dir / "images_9x16", segments["sentences"], VERTICAL, args.style,
+            comfy=getattr(args, "comfy", False), comfy_dir=out_dir / "comfy_9x16",
+        )
+        scene_clips_9x16 = _prepare_scene_clips(first_images, out_dir / "clips_9x16",
+                                                segments["sentences"], VERTICAL, animate)
+        if scene_clips_9x16:
+            print(f"   {len(scene_clips_9x16)} clips 3D animes (MuAPI i2v)")
     for label, size in _sizes(args.formats):
         target = VERTICAL if size[1] > size[0] else HORIZONTAL
         output = out_dir / f"final_{label}.mp4"
@@ -255,6 +313,8 @@ def cmd_pipeline(args):
             sfx_on=not args.no_sfx,
             music_path=music_path,
             bg_video=getattr(args, "bg_video", None),
+            huss_on=(args.genre == "in_this_town"),
+            scene_videos=scene_clips_9x16 if target == VERTICAL else None,
         )
     print(f"[4/4] Terminé : {out_dir}")
 
@@ -288,6 +348,7 @@ def cmd_agents(args):
             "length": getattr(args, "length", "court"),
             "comfy": getattr(args, "comfy", False),
             "bg_video": getattr(args, "bg_video", None),
+            "animate": getattr(args, "animate", False),
         },
         out_dir,
     )
@@ -472,6 +533,7 @@ def build_parser() -> argparse.ArgumentParser:
     video_p.add_argument("--music", default="auto", help="auto (piste CC0 par défaut) / none / fichier audio")
     video_p.add_argument("--tts", default="auto", choices=["auto", "edge", "piper", "elevenlabs"], help="moteur de voix : auto (Piper local si dispo) / edge / piper / elevenlabs")
     video_p.add_argument("--comfy", action="store_true", help="générer les images via un serveur ComfyUI local (COMFY_URL) sinon placeholders")
+    video_p.add_argument("--animate", action="store_true", help="animer chaque scene en clip 3D via MuAPI i2v (MUAPI_API_KEY requise, sinon avatar procedural)")
     video_p.add_argument("--bg-video", default=None, help="vidéo de fond type gameplay (split-screen brainrot) : boucle, recadrée, assombrie sous la voix et les sous-titres")
     video_p.add_argument("--length", default="court", choices=["court", "1min"], help="durée cible de l'histoire")
     video_p.add_argument("--outdir", default="out")
@@ -491,6 +553,7 @@ def build_parser() -> argparse.ArgumentParser:
     pipe.add_argument("--music", default="auto", help="auto (piste CC0 par défaut) / none / fichier audio")
     pipe.add_argument("--tts", default="auto", choices=["auto", "edge", "piper", "elevenlabs"], help="moteur de voix : auto (Piper local si dispo) / edge / piper / elevenlabs")
     pipe.add_argument("--comfy", action="store_true", help="générer les images via un serveur ComfyUI local (COMFY_URL) sinon placeholders")
+    pipe.add_argument("--animate", action="store_true", help="animer chaque scene en clip 3D via MuAPI i2v (MUAPI_API_KEY requise, sinon avatar procedural)")
     pipe.add_argument("--bg-video", default=None, help="vidéo de fond type gameplay (split-screen brainrot) : boucle, recadrée, assombrie sous la voix et les sous-titres")
     pipe.add_argument("--length", default="court", choices=["court", "1min"], help="durée cible de l'histoire")
     pipe.add_argument("--outdir", default="out")
@@ -510,6 +573,7 @@ def build_parser() -> argparse.ArgumentParser:
     agents_p.add_argument("--music", default="auto", help="auto (piste CC0 par défaut) / none / fichier audio")
     agents_p.add_argument("--tts", default="auto", choices=["auto", "edge", "piper", "elevenlabs"], help="moteur de voix : auto (Piper local si dispo) / edge / piper / elevenlabs")
     agents_p.add_argument("--comfy", action="store_true", help="générer les images via un serveur ComfyUI local (COMFY_URL) sinon placeholders")
+    agents_p.add_argument("--animate", action="store_true", help="animer chaque scene en clip 3D via MuAPI i2v (MUAPI_API_KEY requise, sinon avatar procedural)")
     agents_p.add_argument("--bg-video", default=None, help="vidéo de fond type gameplay (split-screen brainrot) : boucle, recadrée, assombrie sous la voix et les sous-titres")
     agents_p.add_argument("--length", default="court", choices=["court", "1min"], help="durée cible de l'histoire")
     agents_p.add_argument("--outdir", default="out")
