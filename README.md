@@ -155,8 +155,49 @@ sonore du format) est synthétisé entre les scènes.
 **Niveau au-dessus avec une clé** : `--animate` envoie chaque scène à un modèle
 image-to-video (Kling 2.1 via MuAPI — protocole d'[Open-Generative-AI](https://github.com/Anil-matcha/Open-Generative-AI))
 pour de **vrais clips 3D animés** (caméra drone, personnage qui court/dribble), recadrés cover
-et bouclés sur la durée de la scène. Sans clé, l'avatar procédural prend le relais — la vidéo
-reste animée et gratuite dans tous les cas.
+et bouclés sur la durée de la scène.
+
+**Chaîne i2v gratuite à 3 étages** (`--animate`, repli automatique à chaque étage) :
+MuAPI Kling (payant, si clé) → **Agnes AI** (gratuit, `AGNES_API_KEY`) → **ComfyUI local**
+(gratuit, sans clé, `--comfy` + serveur lancé) → avatar procédural animé (gratuit, intégré).
+
+#### Clips i2v 100 % locaux via ComfyUI (LTX-Video)
+
+Si un serveur [ComfyUI](https://github.com/comfyanonymous/ComfyUI) tourne avec un checkpoint
+image-to-video (LTX-Video recommandé, Apache-2.0), `--comfy --animate` génère les clips
+**en local, gratuitement et sans aucune clé** :
+
+1. Placez le checkpoint dans `ComfyUI/models/checkpoints/` (ex. `ltx-video-2b-v0.9.safetensors`)
+2. Lancez ComfyUI, puis :
+
+```bash
+python -m faceless.cli pipeline --topic "..." --animate --comfy --formats v
+```
+
+Le workflow LTX (noeuds natifs `LTXVImgToVideo`/`LTXVSampler` → `CreateVideo`/`SaveVideo`)
+est construit automatiquement. Pour un workflow custom : exportez-le depuis l'interface
+ComfyUI (format API), remplacez les valeurs par les jetons `{{PROMPT}}`, `{{IMAGE}}`,
+`{{SEED}}`, `{{WIDTH}}`, `{{HEIGHT}}`, `{{FRAMES}}` puis pointez `COMFY_I2V_WORKFLOW` dessus
+(voir `.env.example`). Autre checkpoint : `COMFY_I2V_CHECKPOINT`.
+
+#### Cohérence du personnage (`--character`)
+
+Les modèles t2i/i2v ne réutilisent pas spontanément le même personnage d'une scène à l'autre.
+`--character "un garçon de 12 ans en hoodie bleu et jean"` (ou `CHARACTER` dans `.env`)
+**injecte cette description dans tous les prompts** — images de scènes, prompts Midjourney
+du dossier et clips i2v — pour un même avatar reconnaissable sur toute la vidéo.
+
+#### Voix off : Kokoro local (optionnel)
+
+Troisième moteur de voix 100 % local en plus de Piper et Edge-TTS :
+[Kokoro-82M](https://github.com/hexgrad/kokoro) (Apache-2.0, ultra-léger, voix `ff_siwis`) :
+
+```bash
+pip install 'faceless-studio[kokoro]'   # ou pip install kokoro soundfile
+python -m faceless.cli pipeline --topic "..." --tts kokoro
+```
+
+En `--tts auto`, la chaîne est : Piper → Kokoro → Edge-TTS (premier disponible).
 
 Le tout avec un **design sonore synthétisé** : ambiance sombre continue, whoosh à chaque
 transition de scène, boom d'impact à l'ouverture et à la chute (désactivable avec `--no-sfx`),
@@ -184,6 +225,7 @@ Un auditeur analyse chaque MP4 : durée vs audio, résolution, fps, frames écha
 - **Stickers réaction** : activés automatiquement en `blocky_town` et `roblox_cartoon` — gros stickers CapCut (« ??? », « NO WAY », « 3H DU MATIN »…) qui poppent sur les scènes d'action, rotation légère et flottement
 - **Fond gameplay** : `--bg-video mon_gameplay.mp4` sur `video`, `pipeline` et `agents`
 - **Scènes 3D animées** : `--animate` (MuAPI i2v — Kling 2.1 ; sans clé, avatar procédural animé)
+- **Cohérence personnage** : `--character "description"` — même personnage injecté dans tous les prompts (images + clips i2v)
 - **Sous-titres** : désactivables avec `--no-captions` — police virale intégrée (Luckiest Guy), remplaçable via `assets/fonts/` (voir `assets/fonts/CREDITS.md`)
 - **Musique** : `--music auto | none | fichier.mp3` (pistes CC0 incluses dans `assets/music/`)
 - **Steps suivants conseillés** : remplacer les placeholders par des images Midjourney (voir ci-dessus) pour un rendu pro
@@ -200,6 +242,8 @@ Le pipeline est modulaire et s'appuie sur des projets open source, avec repli au
 | Scripteur LLM gratuit massif | [tashfeenahmed/freellmapi](https://github.com/tashfeenahmed/freellmapi) (62k★) | MIT | Agrège les **tiers gratuits** de 87 providers (~10 Md tokens/mois) derrière **un seul endpoint OpenAI-compatible** : routing automatique, failover 429/5xx, rotation de clés | Installer (Docker), ajouter ses clés providers gratuites, `.env` (voir ci-dessous) |
 | Images IA cloud | [Anil-matcha/Open-Generative-AI](https://github.com/Anil-matcha/Open-Generative-AI) (MIT) | MIT | Studio self-hosté 800+ modèles (Flux, Kling, Sora, Veo…) ; son protocole MuAPI est **réimplémenté en Python** dans `faceless/muapi.py` : une clé `MUAPI_API_KEY` suffit pour générer les visuels de chaque scène | clé dans `.env` (sinon ComfyUI/placeholders) |
 | Images IA locales | [comfyanonymous/ComfyUI](https://github.com/comfyanonymous/ComfyUI) (150k★) | GPL-3.0 | Génération d'images (style cartoon/roblox) via `--comfy` | Lancer ComfyUI puis `--comfy` |
+| Vidéo IA locale | [Lightricks/LTX-Video](https://github.com/Lightricks/LTX-Video) (11.6k★) | Apache-2.0 | Clips i2v 100 % locaux via les noeuds natifs ComfyUI (`--comfy --animate`) — workflow construit automatiquement dans `faceless/comfyvid.py` | Checkpoint LTX dans ComfyUI + `--comfy --animate` |
+| Voix locale légère | [hexgrad/kokoro](https://github.com/hexgrad/kokoro) (10.7k★) | Apache-2.0 | TTS local 82 M params, voix fr `ff_siwis`, `--tts kokoro` | `pip install 'faceless-studio[kokoro]'` |
 | Images IA gratuites sans clé | [Pollinations.ai](https://pollinations.ai) (Flux) | MIT (service) | Images IA générées **gratuitement, sans clé ni GPU** — tier libre 1 image/45 s par IP, le connecteur respecte le délai et retente patiemment | déjà actif par défaut (`POLLINATIONS=off` pour désactiver ; `POLLINATIONS_TOKEN` = accès sans limite) |
 | **Vidéo IA gratuite** | [lcy362/vimax-agnes](https://github.com/lcy362/vimax-agnes) + [agnes-video-generator](https://github.com/lcy362/agnes-video-generator) (MIT) → API **Agnes AI** | MIT | **Vrais clips vidéo IA (image-vidéo, 5-20 s) 100 % gratuits, sans GPU ni carte bancaire** — protocole réimplémenté dans `faceless/agnes.py` (submit `/videos` + polling, retries 429/5xx) ; servi par `--animate` en repli gratuit de MuAPI Kling | clé gratuite sur [platform.agnes-ai.com](https://platform.agnes-ai.com) → `AGNES_API_KEY` dans `.env`, puis `--animate` |
 | Style « In This Town » | [vladgermanyuk/in-this-town](https://github.com/vladgermanyuk/in-this-town) | MIT | Référence du format 1 phrase → short blocky 1080×1920 : structure rule-story et cadence reproduites dans le genre `in_this_town` et le style `blocky_town` (code original, aucune copie) | déjà intégré |
