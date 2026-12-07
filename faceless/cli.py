@@ -260,7 +260,7 @@ def cmd_video(args):
             sfx_on=not args.no_sfx,
             music_path=music_path,
             bg_video=getattr(args, "bg_video", None),
-            huss_on=(args.genre == "in_this_town"),
+            huss_on=(getattr(args, "genre", None) == "in_this_town"),
             scene_videos=scene_clips_9x16 if target == VERTICAL else None,
         )
     print(f"Terminé : {out_dir}")

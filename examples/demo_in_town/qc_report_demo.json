@@ -1,34 +1,14 @@
 {
-  "cible": "out/demo_viral/in-this-town-regle-mysterieuse",
+  "cible": "out/le-voisin-qui-comptait-les-voitures",
   "videos": [
-    {
-      "fichier": "final_16x9.mp4",
-      "label": "16x9",
-      "issues": [],
-      "verdict": "VALIDÉE",
-      "srt": {
-        "captions": 64,
-        "sentences": 30
-      },
-      "frames": {
-        "analysées": 8,
-        "frames_noires": [],
-        "frames_sans_sous_titres": []
-      },
-      "qa_interne": {
-        "controle_synchro": 0.7,
-        "controle_rendu": 1.0
-      },
-      "score": 1.0
-    },
     {
       "fichier": "final_9x16.mp4",
       "label": "9x16",
       "issues": [],
       "verdict": "VALIDÉE",
       "srt": {
-        "captions": 64,
-        "sentences": 30
+        "captions": 70,
+        "sentences": 29
       },
       "frames": {
         "analysées": 8,
@@ -43,5 +23,5 @@
     }
   ],
   "verdict_global": "VALIDÉ",
-  "genere_le": "2026-12-07T08:16:48"
+  "genere_le": "2026-12-07T10:51:43"
 }

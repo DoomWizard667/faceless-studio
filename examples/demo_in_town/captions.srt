@@ -1,255 +1,279 @@
 1
-00:00:00,000 --> 00:00:01,219
-Dans cette ville il
+00:00:00,000 --> 00:00:01,120
+Dans cette ville le
 
 2
-00:00:01,219 --> 00:00:02,379
-est interdit de compter
+00:00:01,120 --> 00:00:02,100
+dernier bus ne s
 
 3
-00:00:02,379 --> 00:00:03,680
-les fenêtres du bâtiment
+00:00:02,100 --> 00:00:02,899
+'arrête que pour ceux
 
 4
-00:00:03,680 --> 00:00:04,820
-de la mairie Un
+00:00:02,899 --> 00:00:03,879
+qui ne regardent pas
 
 5
-00:00:04,820 --> 00:00:05,980
-enfant en a compté
+00:00:03,879 --> 00:00:05,059
+par la fenêtre Ma
 
 6
-00:00:05,980 --> 00:00:07,679
-12 en traversant Sa
+00:00:05,059 --> 00:00:06,179
+coloc a baissé les
 
 7
-00:00:07,679 --> 00:00:08,919
-mère lui a couvert
+00:00:06,179 --> 00:00:06,980
+yeux à un minute
 
 8
-00:00:08,919 --> 00:00:10,000
-les yeux avant la
+00:00:06,980 --> 00:00:08,980
+entière Le bus s
 
 9
-00:00:10,000 --> 00:00:11,460
-13e Un touriste en
+00:00:08,980 --> 00:00:09,900
+'est arrêté pour elle
 
 10
-00:00:11,460 --> 00:00:12,599
-a photographié tout d
+00:00:10,259 --> 00:00:11,580
+adoré du panneau Un
 
 11
-00:00:12,599 --> 00:00:13,720
-'un côté Sa carte
+00:00:11,580 --> 00:00:12,519
+homme a filmé l
 
 12
-00:00:13,720 --> 00:00:14,880
-de mémoire était vide
+00:00:12,519 --> 00:00:13,500
+'arrêt par la fenêtre
 
 13
-00:00:14,880 --> 00:00:15,779
-avant qu 'il quitte
+00:00:13,919 --> 00:00:15,259
+Le bus a continué
 
 14
-00:00:15,779 --> 00:00:17,640
-la place Sauf moi
+00:00:15,720 --> 00:00:16,940
+Puis la vidéo aussi
 
 15
-00:00:18,280 --> 00:00:20,140
-Karim mon coétipier a
+00:00:16,940 --> 00:00:18,500
+a continué toute seule
 
 16
-00:00:20,140 --> 00:00:21,059
-parié qu 'il pourrait
+00:00:18,500 --> 00:00:20,339
+chez lui Sauf moi
 
 17
-00:00:21,059 --> 00:00:22,339
-les compter de mémoire
+00:00:20,719 --> 00:00:21,899
+Nora qui ne jure
 
 18
-00:00:22,640 --> 00:00:23,480
-Il a tenu deux
+00:00:21,899 --> 00:00:22,820
+que par la logique
 
 19
-00:00:23,480 --> 00:00:24,980
-jours Le 3 août
+00:00:23,120 --> 00:00:24,059
+a voulu tester les
 
 20
-00:00:24,980 --> 00:00:26,300
-soir il a récité
+00:00:24,059 --> 00:00:24,800
+deux métaux de la
 
 21
-00:00:26,300 --> 00:00:27,300
-un chiffre dans son
+00:00:24,800 --> 00:00:25,839
+même nuit Elle est
 
 22
-00:00:27,300 --> 00:00:28,859
-sommeil Un chiffre à
+00:00:25,839 --> 00:00:26,760
+rentrée par les deux
 
 23
-00:00:28,859 --> 00:00:29,940
-5 et 0 Le
+00:00:26,760 --> 00:00:27,879
+portes avant un minute
 
 24
-00:00:29,940 --> 00:00:31,440
-4 août matin la
+00:00:27,879 --> 00:00:29,760
+d 'intervalle Le deuxième
 
 25
-00:00:31,440 --> 00:00:32,859
-mairie affichait un avis
+00:00:29,760 --> 00:00:31,699
+billet était déjà composté
 
 26
-00:00:32,859 --> 00:00:34,659
-de travaux Aucun échafaudage
+00:00:32,060 --> 00:00:33,740
+Sur le deuxième billet
 
 27
-00:00:34,659 --> 00:00:35,520
-n 'est jamais monté
+00:00:33,979 --> 00:00:34,979
+l 'heure était celle
 
 28
-00:00:36,079 --> 00:00:37,060
-J 'ai suivi l
+00:00:34,979 --> 00:00:36,640
+de son départ pas
 
 29
-00:00:37,060 --> 00:00:37,560
-'une d 'elle à
+00:00:36,640 --> 00:00:37,659
+celle de son arrivée
 
 30
-00:00:37,560 --> 00:00:38,859
-distance Elle s 'est
+00:00:38,020 --> 00:00:39,140
+Un soir j 'ai
 
 31
-00:00:38,859 --> 00:00:40,119
-arrêtée devant la mairie
+00:00:39,140 --> 00:00:40,119
+vu le facteur s
 
 32
-00:00:40,479 --> 00:00:41,320
-Personne n 'en est
+00:00:40,119 --> 00:00:41,179
+'arrêter devant chez nous
 
 33
-00:00:41,320 --> 00:00:42,960
-sorti Cette nuit la
+00:00:41,380 --> 00:00:42,259
+Il a posé une
 
 34
-00:00:42,960 --> 00:00:44,039
-même chose a frappé
+00:00:42,259 --> 00:00:43,579
+enveloppe Puis il a
 
 35
-00:00:44,039 --> 00:00:44,939
-trois fois à ma
+00:00:43,579 --> 00:00:44,539
+attendu que je la
 
 36
-00:00:44,939 --> 00:00:46,600
-fenêtre Au 4 août
+00:00:44,539 --> 00:00:46,280
+prenne J 'ai suivi
 
 37
-00:00:46,600 --> 00:00:48,619
-étage sans escalier La
+00:00:46,280 --> 00:00:47,320
+une dêle à distance
 
 38
-00:00:48,619 --> 00:00:50,100
-semaine suivante j 'ai
+00:00:48,079 --> 00:00:48,960
+Elle s 'est arrêtée
 
 39
-00:00:50,100 --> 00:00:52,179
-compté Neuf enveloppes identiques
+00:00:48,960 --> 00:00:50,799
+devant la mairie Personne
 
 40
-00:00:52,179 --> 00:00:53,039
-sont passées de porte
+00:00:50,799 --> 00:00:51,579
+n 'en est sorti
 
 41
-00:00:53,039 --> 00:00:54,399
-en porte toujours vers
+00:00:51,840 --> 00:00:53,060
+Chaque nuit le même
 
 42
-00:00:54,399 --> 00:00:54,960
-le haut de la
+00:00:53,060 --> 00:00:54,920
+rêve la rue exactement
 
 43
-00:00:54,960 --> 00:00:57,119
-rue Mardi toute la
+00:00:54,920 --> 00:00:56,439
+la même Sauf que
 
 44
-00:00:57,119 --> 00:00:58,159
-rue était dehors à
+00:00:56,439 --> 00:00:57,859
+les fenêtres sont allumées
 
 45
-00:00:58,159 --> 00:00:59,200
-6 âges du matin
+00:00:57,859 --> 00:00:59,060
+dans un ordre différent
 
 46
-00:00:59,200 --> 00:01:00,600
-Personne ne se parlait
+00:00:59,500 --> 00:01:00,659
+Hier j 'ai demandé
 
 47
-00:01:01,100 --> 00:01:02,219
-Tout le monde regardait
+00:01:00,659 --> 00:01:01,479
+à ma mère ce
 
 48
-00:01:02,219 --> 00:01:03,579
-la même maison Le
+00:01:01,479 --> 00:01:02,259
+qu 'elle faisait à
 
 49
-00:01:03,579 --> 00:01:05,219
-lendemain les affiches de
+00:01:02,259 --> 00:01:03,299
+3 h du matin
 
 50
-00:01:05,219 --> 00:01:06,140
-la ville étaient toutes
+00:01:03,560 --> 00:01:04,500
+Elle a dit de
 
 51
-00:01:06,140 --> 00:01:07,560
-tournées contre les murs
+00:01:04,500 --> 00:01:05,359
+la même chose que
 
 52
-00:01:07,879 --> 00:01:09,400
-Les 400 sauf une
+00:01:05,359 --> 00:01:06,680
+toi Nous ne faisons
 
 53
-00:01:09,680 --> 00:01:10,480
-J 'ai compris qu
+00:01:06,680 --> 00:01:08,519
+rien La semaine suivante
 
 54
-00:01:10,480 --> 00:01:11,500
-'en Karim a récité
+00:01:08,760 --> 00:01:10,159
+j 'ai compté Neuf
 
 55
-00:01:11,500 --> 00:01:12,680
-le chiffre une seconde
+00:01:10,159 --> 00:01:11,739
+enveloppes identiques sont passées
 
 56
-00:01:12,680 --> 00:01:14,239
-fois identique au premier
+00:01:11,739 --> 00:01:12,700
+de port en porte
 
 57
-00:01:14,840 --> 00:01:16,239
-Le bâtiment ne défendait
+00:01:13,000 --> 00:01:13,939
+toujours vers le haut
 
 58
-00:01:16,239 --> 00:01:17,480
-pas son nombre Il
+00:01:13,939 --> 00:01:14,799
+de la rue J
 
 59
-00:01:17,480 --> 00:01:19,079
-le vérifiait Comptez les
+00:01:14,799 --> 00:01:15,840
+'ai compris en comparant
 
 60
-00:01:19,079 --> 00:01:20,299
-fenêtres de votre propre
+00:01:15,840 --> 00:01:17,140
+les deux tickets Le
 
 61
-00:01:20,299 --> 00:01:21,700
-mairie Et dites en
+00:01:17,140 --> 00:01:18,140
+bus ne choisit pas
 
 62
-00:01:21,700 --> 00:01:22,920
-commentaire si quelqu 'un
+00:01:18,140 --> 00:01:19,760
+ses passagers Il choisit
 
 63
-00:01:22,920 --> 00:01:23,760
-vous a regardé le
+00:01:19,760 --> 00:01:20,659
+celui des deux qui
 
 64
-00:01:23,760 --> 00:01:23,959
-faire
+00:01:20,659 --> 00:01:22,359
+ne regardent pas L
+
+65
+00:01:22,359 --> 00:01:23,859
+'autre termine le trajet
+
+66
+00:01:23,859 --> 00:01:25,500
+Ce soir dans votre
+
+67
+00:01:25,500 --> 00:01:26,900
+bus ne regardez pas
+
+68
+00:01:26,900 --> 00:01:28,000
+par la fenêtre Et
+
+69
+00:01:28,000 --> 00:01:28,900
+dites -moi qu 'il
+
+70
+00:01:28,900 --> 00:01:29,480
+est monté

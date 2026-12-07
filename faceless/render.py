@@ -31,27 +31,98 @@ from .images import PALETTES, pick_blocky_motif, render_actor_sprite
 
 
 def _scene_clip(image_path, size, start, duration, pan_sign, breath_phase=0.0):
-    scale = 1.24
+    """Scene ANIMEE en continu : camera virtuelle qui accelere/ralentit
+    (smoothstep), zoom lent permanent sur toute la duree + respiration.
+    Aucune image n'est figee : le cadre bouge du premier au dernier frame."""
+    scale = 1.26
+    d = max(duration, 0.6)
     clip = (
         ImageClip(str(image_path))
         .resized(scale)
         .with_start(max(start, 0.0))
-        .with_duration(max(duration, 0.6))
+        .with_duration(d)
     )
     clip = clip.resized(
-        lambda t, ph=breath_phase: 1.0 + 0.014 * math.sin(2 * math.pi * 0.25 * t + ph)
+        lambda t, dur=d, ph=breath_phase: (
+            1.0 + 0.055 * min(max(t / dur, 0.0), 1.0)
+        )
+        * (1.0 + 0.012 * math.sin(2 * math.pi * 0.25 * t + ph))
     )
     margin_x = (size[0] * scale - size[0]) / 2
     margin_y = (size[1] * scale - size[1]) / 2
-    d = max(clip.duration, 0.01)
 
-    def frame(t, mx=margin_x, my=margin_y, d=d, sign=pan_sign, ph=breath_phase):
-        progress = t / d
+    def frame(t, mx=margin_x, my=margin_y, dur=d, sign=pan_sign, ph=breath_phase):
+        raw = min(max(t / dur, 0.0), 1.0)
+        progress = raw * raw * (3 - 2 * raw)
         x = -mx / 2 + sign * mx * (progress - 0.5)
-        y = -my / 2 + my * 0.25 * math.sin(2 * math.pi * 0.5 * progress + ph)
+        y = -my / 2 + my * 0.22 * math.sin(2 * math.pi * 0.5 * progress + ph)
         return x, y
 
     return clip.with_position(frame)
+
+
+def _fog_drift_clips(size, total, seed=7):
+    """Brouillard volumetrique ANIME : volutes floutees qui traversent
+    reellement la scene en continu (mouvement interne, pas un panoramique)."""
+    from PIL import Image as PILImage
+    from PIL import ImageDraw as PILDraw
+    from PIL import ImageFilter
+    import tempfile
+
+    rng = random.Random(seed)
+    width, height = size
+    clips = []
+    for i in range(10):
+        pw = int(width * rng.uniform(0.40, 0.75))
+        ph = int(pw * rng.uniform(0.22, 0.40))
+        layer = PILImage.new("RGBA", (pw, ph), (0, 0, 0, 0))
+        draw = PILDraw.Draw(layer)
+        draw.ellipse(
+            (int(pw * 0.06), int(ph * 0.22), int(pw * 0.94), int(ph * 0.78)),
+            fill=(226, 229, 238, 88),
+        )
+        layer = layer.filter(ImageFilter.GaussianBlur(max(pw // 5, 14)))
+        path = Path(tempfile.gettempdir()) / f"faceless_fog_{i}.png"
+        layer.save(path)
+        sprite = ImageClip(str(path), transparent=True)
+        speed = rng.uniform(0.020, 0.045) * (1 if i % 2 == 0 else -1)
+        cx = rng.uniform(0.16, 0.84) * width
+        drift = rng.uniform(0.10, 0.17) * width * speed
+        y0 = rng.uniform(0.30, 0.88) * height
+        amp = rng.uniform(6, 22)
+        phase = rng.uniform(0, 6.28)
+        clip = (
+            sprite.with_duration(total)
+            .with_start(0)
+            .with_position(
+                lambda t, y0=y0, amp=amp, phase=phase, cx=cx, drift=drift,
+                pw=pw, ph=ph, w=width: (
+                    cx + drift * math.sin(2 * math.pi * speed * t + phase) - pw / 2,
+                    y0 + amp * math.sin(2 * math.pi * 0.11 * t + phase) - ph / 2,
+                )
+            )
+            .with_opacity(float(0.10 + 0.08 * rng.random()))
+        )
+        clips.append(clip)
+    return clips
+
+
+def _ambient_light_clip(size, total):
+    """Voile d'ambiance VIVANT : la lumiere generale respire lentement
+    (nuages qui passent, lampadaires) — masque recalcule a chaque frame."""
+    w, h = size
+
+    def mframe(t):
+        v = (
+            0.05
+            + 0.05 * (0.5 + 0.5 * math.sin(2 * math.pi * 0.07 * t + 1.3))
+            + 0.03 * math.sin(2 * math.pi * 0.023 * t)
+        )
+        return np.full((h, w), min(max(v, 0.0), 1.0), dtype=np.float64)
+
+    dark = ColorClip(size=size, color=(6, 8, 14)).with_duration(total)
+    mask = VideoClip(mframe, is_mask=True, duration=total)
+    return dark.with_mask(mask).with_start(0)
 
 
 def _particles(size, total, accent):
@@ -159,11 +230,21 @@ def _actor_action(text: str, index: int) -> str:
 
 
 def _actor_clip(sentence_text: str, index: int, duration: float, size: tuple,
-                palette: dict, seed: int, t_offset: float):
+                palette: dict, seed: int, t_offset: float, h_ratio: float = 0.36,
+                speed_scale: float = 1.0, floor_ratio: float = 0.76,
+                dim: float = 1.0, force_action: str | None = None):
     """Overlay VideoClip : l'avatar "moi" anime (marche/course/dribble/gestes)
-    traverse la scene, pieds ancrés au sol, pop d'entree, ombre de contact."""
-    action = _actor_action(sentence_text, index)
-    h_px = int(size[1] * 0.36)
+    traverse la scene, pieds ancrés au sol, pop d'entree, ombre de contact.
+    h_ratio/floor_ratio/dim permettent aussi des passants en arriere-plan."""
+    action = force_action or _actor_action(sentence_text, index)
+    if dim != 1.0:
+        palette = {
+            k: (tuple(int(c * dim) for c in v)
+                if isinstance(v, tuple) and len(v) in (3, 4)
+                and all(isinstance(c, (int, float)) for c in v) else v)
+            for k, v in palette.items()
+        }
+    h_px = int(size[1] * h_ratio)
     w_px = int(h_px * 0.95)
     cache = {"t": None, "rgba": None}
 
@@ -183,10 +264,10 @@ def _actor_clip(sentence_text: str, index: int, duration: float, size: tuple,
     clip = VideoClip(frame, duration=duration).with_mask(
         VideoClip(mframe, is_mask=True, duration=duration)
     )
-    floor_y = size[1] * 0.76
+    floor_y = size[1] * floor_ratio
     if action in ("walk", "run"):
         direction = 1 if index % 2 == 0 else -1
-        speed = 1.0 if action == "walk" else 1.7
+        speed = (1.0 if action == "walk" else 1.7) * speed_scale
 
         def pos(t):
             prog = min(1.0, t * speed / max(duration, 0.1))
@@ -463,41 +544,42 @@ def render_video(
         if i == 0:
             d0 = max(clip.duration, 0.01)
             clip = clip.resized(lambda t, d0=d0: 1.0 + 0.22 * math.exp(-t / 0.35))
-        kind = i % 3
-        if i > 0:
-            clip = clip.with_effects([vfx.CrossFadeIn(0.35 if kind == 1 else 0.22)])
-            if kind == 0:
-                d = max(clip.duration, 0.01)
-                clip = clip.resized(lambda t, d=d: 1.0 + 0.14 * math.exp(-t / 0.12))
-            elif kind == 2:
-                margin = (size[0] * 1.16 - size[0]) / 2
-                clip = clip.with_position(
-                    lambda t, d=duration, sign=1 if i % 2 == 0 else -1, m=margin: (
-                        -m / 2
-                        + sign * m * (t / d - 0.5)
-                        + sign * (1 - min(t / 0.35, 1.0)) * size[0] * 0.25,
-                        "center",
-                    )
-                )
+        elif i > 0:
+            # transitions fondues LONGUES partout : plus aucune coupure seche,
+            # la video est un flot continu (pas un diaporama)
+            clip = clip.with_effects([vfx.CrossFadeIn(0.5)])
         layers.append(clip)
 
     if not bg_video:
         layers += _particles(size, total, accent)
+        # vie permanente de l'image : brouillard qui traverse + lumiere qui respire
+        layers += _fog_drift_clips(size, total, seed=17 + (len(sentences) % 5))
+        layers.append(_ambient_light_clip(size, total))
 
     if style in STICKER_STYLES and not bg_video:
         rng_stickers = random.Random(f"stickers-{out_path}")
         layers += _sticker_clips(sentences, size, caption_dir, accent, rng_stickers)
         # avatar "moi" anime dans chaque scene (sauf gros plan visage) — codes viraux
         rng_actors = random.Random(f"actors-{out_path}")
+        palette_style = PALETTES.get(style, PALETTES["dark_cinematic"])
         for i, (start, end, text) in enumerate(sentences):
             if pick_blocky_motif(text, i + 1, rng_actors) == "blocky_face":
                 continue
             scene_start = max(start, 0.0)
             scene_end = starts[i + 1] if i + 1 < len(sentences) else total
             dur = max(scene_end - scene_start, 0.6)
+            # passant en arriere-plan (plus petit, plus haut, plus lent, assombri)
+            if i % 2 == 0:
+                seed_crowd = random.Random(f"crowd-{out_path}-{i}").randint(0, 2**31)
+                layers.append(
+                    _actor_clip(text, i + 1, dur, size, palette_style,
+                                seed_crowd, scene_start, h_ratio=0.20,
+                                speed_scale=0.55, floor_ratio=0.66, dim=0.55,
+                                force_action="walk")
+                )
             seed_actors = random.Random(f"avatar-{out_path}-{i}").randint(0, 2**31)
             layers.append(
-                _actor_clip(text, i, dur, size, PALETTES.get(style, PALETTES["dark_cinematic"]),
+                _actor_clip(text, i, dur, size, palette_style,
                             seed_actors, scene_start)
             )
 

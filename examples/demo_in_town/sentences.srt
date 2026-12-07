@@ -1,119 +1,115 @@
 1
-00:00:00,000 --> 00:00:04,379
-Dans cette ville, il est interdit de compter les fenêtres du bâtiment de la mairie.
+00:00:00,000 --> 00:00:04,200
+Dans cette ville, le dernier bus ne s'arrête que pour ceux qui ne regardent pas par la fenêtre.
 
 2
-00:00:04,660 --> 00:00:07,099
-Un enfant en a compté 12 en traversant.
+00:00:04,200 --> 00:00:06,759
+Ma coloc a baissé les yeux 1 minute entière.
 
 3
-00:00:07,500 --> 00:00:10,439
-Sa mère lui a couvert les yeux avant la 13e.
+00:00:06,759 --> 00:00:10,900
+Le bus s'est arrêté pour elle, à 2 rues du panneau.
 
 4
-00:00:10,660 --> 00:00:12,619
-Un touriste en a photographié tout un côté.
+00:00:10,900 --> 00:00:12,900
+Un homme a filmé l'arrêt par la fenêtre.
 
 5
-00:00:12,619 --> 00:00:15,519
-Sa carte mémoire était vide avant qu'il quitte la place.
+00:00:12,900 --> 00:00:14,419
+Le bus a continué.
 
 6
-00:00:15,519 --> 00:00:16,039
-Sauf moi.
+00:00:14,419 --> 00:00:18,500
+Puis la vidéo aussi a continué, toute seule, chez lui.
 
 7
-00:00:16,039 --> 00:00:21,059
-Karim, mon coéquipier, a parié qu'il pourrait les compter de mémoire.
+00:00:18,500 --> 00:00:19,260
+Sauf moi.
 
 8
-00:00:21,059 --> 00:00:22,839
-Il a tenu 2 jours.
+00:00:19,699 --> 00:00:24,679
+Nora, qui ne jure que par la logique, a voulu tester les deux méthodes la même nuit.
 
 9
-00:00:22,839 --> 00:00:26,300
-Le 3e soir, il a récité un chiffre dans son sommeil.
+00:00:24,679 --> 00:00:27,339
+Elle est rentrée par les deux portes à 20 minutes d'intervalle.
 
 10
-00:00:26,300 --> 00:00:27,780
-Un chiffre à 5 zéros.
+00:00:27,339 --> 00:00:29,760
+Le deuxième billet était déjà composté.
 
 11
-00:00:28,039 --> 00:00:30,859
-Le 4e matin, la mairie affichait un avis de travaux.
+00:00:29,760 --> 00:00:34,359
+Sur le deuxième billet, l'heure était celle de son départ.
 
 12
-00:00:31,320 --> 00:00:32,859
-Aucun échafaudage n'est jamais monté.
+00:00:34,359 --> 00:00:35,719
+Pas celle de son arrivée.
 
 13
-00:00:32,859 --> 00:00:34,899
-J'ai suivi l'une d'elles à distance.
+00:00:36,340 --> 00:00:39,280
+Un soir, j'ai vu le facteur s'arrêter devant chez nous.
 
 14
-00:00:34,899 --> 00:00:37,060
-Elle s'est arrêtée devant la mairie.
+00:00:39,280 --> 00:00:40,719
+Il a posé une enveloppe.
 
 15
-00:00:37,060 --> 00:00:37,560
-Personne n'en est sorti.
+00:00:40,719 --> 00:00:43,159
+Puis il a attendu que je la prenne.
 
 16
-00:00:37,560 --> 00:00:41,320
-Cette nuit, la même chose a frappé 3 fois à ma fenêtre.
+00:00:43,159 --> 00:00:44,539
+J'ai suivi l'une d'elles à distance.
 
 17
-00:00:41,320 --> 00:00:42,439
-Au 4e étage.
+00:00:44,539 --> 00:00:46,799
+Elle s'est arrêtée devant la mairie.
 
 18
-00:00:42,880 --> 00:00:43,159
-Sans escalier.
+00:00:46,799 --> 00:00:48,479
+Personne n'en est sorti.
 
 19
-00:00:43,159 --> 00:00:51,179
-La semaine suivante, j'ai compté : 9 enveloppes identiques sont passées de porte en porte, toujours vers le haut de la rue.
+00:00:48,479 --> 00:00:51,579
+Chaque nuit, le même rêve : la rue, exactement la même.
 
 20
-00:00:51,179 --> 00:00:54,399
-Mardi, toute la rue était dehors à 6h du matin.
+00:00:51,840 --> 00:00:55,479
+Sauf que les fenêtres sont allumées dans un ordre différent.
 
 21
-00:00:54,399 --> 00:00:54,960
-Personne ne se parlait.
+00:00:55,479 --> 00:01:00,299
+Hier, j'ai demandé à ma mère ce qu'elle faisait à 3h du matin.
 
 22
-00:00:54,960 --> 00:00:57,939
-Tout le monde regardait la même maison.
+00:01:00,299 --> 00:01:02,259
+Elle a dit : de la même chose que toi.
 
 23
-00:00:57,939 --> 00:01:02,219
-Le lendemain, les affiches de la ville étaient toutes tournées contre les murs.
+00:01:02,259 --> 00:01:03,299
+Nous ne faisons rien.
 
 24
-00:01:02,219 --> 00:01:02,560
-Les 400.
+00:01:03,560 --> 00:01:10,659
+La semaine suivante, j'ai compté : 9 enveloppes identiques sont passées de porte en porte, toujours vers le haut de la rue.
 
 25
-00:01:02,560 --> 00:01:03,579
-Sauf une.
+00:01:10,659 --> 00:01:14,379
+J'ai compris en comparant les deux tickets : le bus ne choisit pas ses passagers.
 
 26
-00:01:03,579 --> 00:01:08,359
-J'ai compris quand Karim a récité le chiffre une seconde fois, identique au premier.
+00:01:14,620 --> 00:01:17,140
+Il choisit celui des deux qui ne regarde pas.
 
 27
-00:01:08,680 --> 00:01:10,579
-Le bâtiment ne défendait pas son nombre.
+00:01:17,140 --> 00:01:18,140
+L'autre termine le trajet.
 
 28
-00:01:10,579 --> 00:01:11,500
-Il le vérifiait.
+00:01:18,140 --> 00:01:21,459
+Ce soir, dans votre bus, ne regardez pas par la fenêtre.
 
 29
-00:01:11,500 --> 00:01:13,939
-Comptez les fenêtres de votre propre mairie.
-
-30
-00:01:13,939 --> 00:01:23,959
-Et dites en commentaire si quelqu'un vous a regardé le faire. Comptez les fenêtres de votre propre mairie Et dites en commentaire si quelqu 'un vous a regardé le faire
+00:01:22,060 --> 00:01:29,480
+Et dites-moi qui est monté. Ce soir dans votre bus ne regardez pas par la fenêtre Et dites -moi qu 'il est monté
