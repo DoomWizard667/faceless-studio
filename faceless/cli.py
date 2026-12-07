@@ -428,7 +428,7 @@ def _upsert_env_lines(updates: dict) -> Path:
     env_path = Path(".env")
     lines = []
     if env_path.exists():
-        lines = [l for l in env_path.read_text(encoding="utf-8").splitlines()]
+        lines = [line for line in env_path.read_text(encoding="utf-8").splitlines()]
     new_keys = set(updates)
     kept = []
     for line in lines:

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 import urllib.error
 import urllib.request
 
@@ -12,24 +13,47 @@ ROUTER_CANDIDATES = [
     "http://127.0.0.1:31415/v1",
 ]
 
+LLM_MAX_RETRIES = 4
+LLM_RETRY_BASE_DELAY = 4.0
+
 
 def _auth_headers(api_key: str) -> dict:
     return {"Authorization": f"Bearer {api_key}"}
 
 
 def llm_chat(messages: list, base_url: str, api_key: str, model: str, temperature: float = 0.9) -> str:
+    """Completion OpenAI-compatible avec retries 429/5xx et erreurs reseau.
+
+    Les tiers gratuits des routeurs (FreeLLMAPI) renvoient frequemment des
+    429 en fin de journee : backoff exponentiel plafonne, puis abandon
+    (l'appelant recoit l'exception et retombe sur le generateur hors-ligne).
+    """
     url = base_url.rstrip("/") + "/chat/completions"
     payload = json.dumps(
         {"model": model, "messages": messages, "temperature": temperature}
     ).encode("utf-8")
-    request = urllib.request.Request(
-        url,
-        data=payload,
-        headers={"Content-Type": "application/json", **_auth_headers(api_key)},
-    )
-    with urllib.request.urlopen(request, timeout=120) as response:
-        data = json.loads(response.read().decode("utf-8"))
-    return data["choices"][0]["message"]["content"]
+    last_error: Exception | None = None
+    for attempt in range(LLM_MAX_RETRIES):
+        request = urllib.request.Request(
+            url,
+            data=payload,
+            headers={"Content-Type": "application/json", **_auth_headers(api_key)},
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=120) as response:
+                data = json.loads(response.read().decode("utf-8"))
+            return data["choices"][0]["message"]["content"]
+        except urllib.error.HTTPError as exc:
+            if exc.code not in (429,) and exc.code < 500:
+                raise
+            last_error = exc
+        except (urllib.error.URLError, OSError, ValueError, KeyError, IndexError) as exc:
+            last_error = exc
+        if attempt + 1 < LLM_MAX_RETRIES:
+            delay = min(LLM_RETRY_BASE_DELAY * (2 ** attempt), 30.0)
+            print(f"   LLM : HTTP/network retry ({attempt + 1}/{LLM_MAX_RETRIES}) dans {delay:.0f}s")
+            time.sleep(delay)
+    raise last_error if last_error else RuntimeError("LLM chat echoue sans erreur connue")
 
 
 def llm_models(base_url: str, api_key: str, timeout: float = 10) -> list:

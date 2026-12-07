@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import math
-import random
 import re
 from pathlib import Path
 
@@ -1073,7 +1072,6 @@ def render_actor_sprite(action: str, t: float, h_px: int, palette: dict, seed: i
     """Sprite RGBA anime du meme avatar (codes viraux In This Town : un seul
     personnage "moi" reused partout, il bouge toujours - marche, dribble, course,
     gestes - avec respiration, squash d'entree et ombre de contact."""
-    rng = random.Random(seed)  # look fixe : meme avatar dans toutes les scenes
     width = int(h_px * 0.95)
     img = Image.new("RGBA", (width, h_px), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)

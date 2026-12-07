@@ -4,7 +4,6 @@ import math
 import random
 import re
 import shutil
-import wave
 from pathlib import Path
 
 import numpy as np
@@ -12,7 +11,6 @@ from moviepy import (
     AudioArrayClip,
     AudioFileClip,
     ColorClip,
-    CompositeAudioClip,
     CompositeVideoClip,
     ImageClip,
     VideoClip,
@@ -21,6 +19,7 @@ from moviepy import (
 )
 
 from .audiofx import build_sound_design, master_video_audio
+from PIL import Image
 from .captions import (
     chunk_words_by_time,
     render_caption_png,
@@ -128,7 +127,6 @@ def _ambient_light_clip(size, total):
 def _particles(size, total, accent):
     rng = random.Random(3)
     clips = []
-    dot_png = None
     from PIL import Image, ImageDraw, ImageFilter
 
     radius = max(int(min(size) * 0.005), 3)
@@ -328,7 +326,6 @@ def _sticker_png(text: str, height_ratio: float, rotate: float, accent) -> Image
 
 def _sticker_clips(sentences, size, tmp_dir, accent, rng):
     """Stickers synchronises : apparaissent au milieu des scenes impaires (hors ouverture)."""
-    import random as _random
 
     clips = []
     for i, (start, end, _) in enumerate(sentences):
