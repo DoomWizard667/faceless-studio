@@ -191,6 +191,13 @@ def test_motion_prompt_patterns():
     assert "no text" in cli._motion_prompt("calme")
 
 
+def test_seed_stays_below_2pow31():
+    pol = pytest.importorskip("faceless.pollinations")
+    for i in range(50):
+        seed = pol._seed_for("phrase quelconque accentuée éàç", i)
+        assert 0 <= seed < 2**31 - 1
+
+
 # --- depthparallax (levier 2 : parallaxe 2.5D) ---
 
 

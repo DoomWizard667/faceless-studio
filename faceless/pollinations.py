@@ -24,9 +24,10 @@ def available() -> bool:
 
 
 def _seed_for(prompt: str, index: int) -> int:
-    """Graine deterministe par phrase : meme histoire -> memes images (reproductible)."""
+    """Graine deterministe par phrase : meme histoire -> memes images (reproductible).
+    Clamp 31 bits : le service rejette en HTTP 400 les seeds > 2^31 - 1."""
     digest = hashlib.sha256(f"{prompt}#{index}".encode("utf-8")).hexdigest()
-    return int(digest[:8], 16)
+    return int(digest[:8], 16) % (2**31 - 1)
 
 
 def _retry_after(exc: Exception) -> float:
