@@ -56,6 +56,18 @@ POLL_INTERVAL = 15.0
 POLL_MAX_WAIT = 25 * 60  # Agnes coupe une inference a ~15 min (docs FAQ)
 
 
+def _max_clips() -> int:
+    """Plafond de clips IA par video (env AGNES_MAX_CLIPS, defaut 8).
+
+    Les clips produits sont recycles par le montage sur les scenes suivantes
+    (scene_videos[i % len]) : meme avec 5-8 clips, TOUTE la video est animee.
+    """
+    try:
+        return max(1, int(env("AGNES_MAX_CLIPS") or os.environ.get("AGNES_MAX_CLIPS") or 8))
+    except (TypeError, ValueError):
+        return 8
+
+
 def available() -> bool:
     """True si une cle Agnes est configuree et AGNES != off."""
     if (env("AGNES") or os.environ.get("AGNES") or "").strip().lower() == "off":
@@ -320,9 +332,14 @@ def generate_scene_clips(
         return []
     used_model = (model or _used_model()) or DEFAULT_MODEL
     submit = _submit_20 if used_model.startswith("agnes-video-v2") else _submit_25
-    clips: list = []
-    n = min(len(image_paths), len(prompts))
-    for i in range(n):
+    # clip deja genere lors d'un run precedent -> reutilise tel quel
+    existing = sorted(out_dir.glob("clip_*.mp4"))
+    clips: list = list(existing)
+    limit = min(_max_clips(), n)
+    start = len(existing)
+    if start >= limit:
+        return clips
+    for i in range(start, n):
         prompt = str(prompts[i]).strip()[:600] or "cinematic subtle motion"
         video_id = submit(Path(image_paths[i]), prompt, size, duration, used_model)
         clip_path = None
@@ -335,7 +352,10 @@ def generate_scene_clips(
             print(f"   Agnes : clip {i + 1}/{n} OK")
         else:
             print(f"   Agnes : clip {i + 1}/{n} echoue (scene gardee en mode procedural)")
+        if len(clips) >= limit:
+            print(f"   Agnes : plafond de {limit} clips atteint (recycles sur les scenes suivantes)")
+            break
         time.sleep(2.0)
-    if len(clips) < max(n // 2, 1):
+    if not clips:
         return []
     return clips
