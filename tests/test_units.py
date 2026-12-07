@@ -307,3 +307,16 @@ def test_prepare_images_keeps_scene_alignment_on_partial_pollinations(tmp_path, 
     assert len(out) == 3
     assert len({p.name for p in out}) == 3
     assert (style_dir / "scene_02.png").exists()
+
+
+def test_encode_frames_streams_tiny_clip(tmp_path):
+    dp = pytest.importorskip("faceless.depthparallax")
+    import numpy as np
+
+    size = (64, 64)
+    frames = (np.zeros((8, 64, 64, 3), dtype=np.uint8) + 120)
+    out = tmp_path / "clip_01.mp4"
+    assert dp._encode_frames(iter(frames), size, 8, out)
+    assert out.exists() and out.stat().st_size > 0
+    bad = tmp_path / "clip_02.mp4"
+    assert not dp._encode_frames(iter([]), size, 8, bad)

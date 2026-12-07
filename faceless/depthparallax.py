@@ -116,18 +116,17 @@ def _motion(progress: float, amplitude: float, seed_sign: int) -> tuple:
 
 
 def parallax_frames(image_path, size: tuple, n_frames: int, amplitude: float,
-                    seed_sign: int = 1) -> list | None:
-    """Rend les frames parallaxe d'une scene. None si la profondeur echoue."""
+                    seed_sign: int = 1):
+    """Generateur des frames parallaxe d'une scene (une frame a la fois en
+    memoire). None si la profondeur echoue."""
     from PIL import Image
     img = np.asarray(Image.open(image_path).convert("RGB").resize(size, Image.LANCZOS))
     depth = depth_map(image_path, size)
     if depth is None:
         return None
-    frames = []
     for i in range(n_frames):
         ox, oy, zoom = _motion(i / max(n_frames - 1, 1), amplitude, seed_sign)
-        frames.append(np.clip(warp_frame(img, depth, ox, oy, zoom), 0, 255).astype(np.uint8))
-    return frames
+        yield np.clip(warp_frame(img, depth, ox, oy, zoom), 0, 255).astype(np.uint8)
 
 
 def _fps() -> int:
@@ -145,6 +144,45 @@ def _amplitude(size: tuple) -> float:
     return size[0] * max(0.005, min(ratio, 0.12))
 
 
+def _encode_frames(frames, size: tuple, fps: int, clip_path: Path) -> bool:
+    """Encode un generateur de frames (RGB uint8) en MP4 via un pipe ffmpeg :
+    une seule frame en memoire a la fois (une liste complete de frames
+    1080x1920 depasse le Go et se fait tuer par l'OOM)."""
+    import subprocess
+    import imageio_ffmpeg
+    width, height = size
+    cmd = [
+        imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error",
+        "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{width}x{height}",
+        "-r", str(fps), "-i", "-",
+        "-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p",
+        str(clip_path),
+    ]
+    try:
+        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    except OSError as exc:
+        print(f"   Parallaxe 2.5D : ffmpeg indisponible ({exc})")
+        return False
+    count = 0
+    try:
+        for frame in frames:
+            proc.stdin.write(frame.tobytes())
+            count += 1
+        proc.stdin.close()
+        err = proc.stderr.read().decode("utf-8", "replace")
+        if proc.wait() != 0:
+            print(f"   Parallaxe 2.5D : encodage echoue ({err.strip()[:200]})")
+            return False
+        return count > 0
+    except (BrokenPipeError, OSError) as exc:
+        proc.kill()
+        print(f"   Parallaxe 2.5D : encodage interrompu ({exc})")
+        return False
+    finally:
+        proc.stderr.close()
+
+
 def generate_scene_clips(
     image_paths: list,
     out_dir: Path | str,
@@ -156,6 +194,7 @@ def generate_scene_clips(
 
     Meme contrat que agnes/muapi/comfyvid : renvoie clip_XX.mp4, [] si echec.
     Les prompts sont ignores (le mouvement vient de la profondeur, pas d'un i2v).
+    Reprise : les clips deja presents sont reutilises tels quels.
     """
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -174,16 +213,10 @@ def generate_scene_clips(
             continue
         frames = parallax_frames(image_paths[i], size, int(duration * fps), amplitude,
                                  seed_sign=1 if i % 2 == 0 else -1)
-        if not frames:
+        if frames is None:
             return clips if clips else []
-        from moviepy import ImageSequenceClip
-        try:
-            seq = ImageSequenceClip(frames, fps=fps)
-            seq.write_videofile(str(clip_path), codec="libx264", audio=False,
-                                ffmpeg_params=["-pix_fmt", "yuv420p", "-preset", "fast"],
-                                logger=None)
-        except Exception as exc:
-            print(f"   Parallaxe 2.5D : encodage clip {i + 1}/{n} echoue ({exc})")
+        if not _encode_frames(frames, size, fps, clip_path):
+            clip_path.unlink(missing_ok=True)
             if clips:
                 break
             return []
