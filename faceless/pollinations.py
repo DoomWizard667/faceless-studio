@@ -94,13 +94,13 @@ def generate_images(
         if dest.exists():
             paths.append(dest)
             continue
-        # HTTP 400 = filtre de contenu de Flux sur la phrase -> prompt neutre
-        # (style seul) pour les tentatives suivantes, plutot que 8 echecs.
+        # HTTP 400 = refus deterministe du couple (prompt, seed) par Flux ->
+        # prompt neutre (style seul) + seed variant a chaque tentative.
         safe_prompt = f"cinematic scene, {style_suffix}".strip() or "cinematic scene"
         data = None
         for attempt in range(MAX_ATTEMPTS):
             try:
-                data = _fetch(full_prompt, width, height, seed, model_name, token)
+                data = _fetch(full_prompt, width, height, seed + attempt * 101, model_name, token)
                 break
             except urllib.error.HTTPError as exc:
                 if exc.code == 400:
