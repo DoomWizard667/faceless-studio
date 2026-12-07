@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .base import QualityAgent, Agent, AgentResult, QAResult
+from .base import Agent
 from .creators import Artiste, Monteur, Scripteur, VoixOff
 from .quality import ControleHistoire, ControleRendu, ControleSynchro, ControleVoix, ControleVisuels
 

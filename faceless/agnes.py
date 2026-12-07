@@ -27,9 +27,11 @@ import base64
 import json
 import mimetypes
 import os
+import shutil
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 from .config import env
@@ -270,7 +272,7 @@ def _download(url: str, out_path: Path) -> Path | None:
     try:
         request = urllib.request.Request(url)
         with urllib.request.urlopen(request, timeout=300) as response, open(out_path, "wb") as handle:
-            handle.write(response.read())
+            shutil.copyfileobj(response, handle, length=1 << 20)
         return out_path if out_path.stat().st_size > 10_000 else None
     except Exception as exc:
         print(f"   Agnes : telechargement echoue ({type(exc).__name__})")
@@ -325,6 +327,10 @@ def generate_scene_clips(
 
     Renvoie la liste des MP4 (clip_XX.mp4). Lot partiel conserve si au moins
     la moitie des clips reussit, sinon [] (repli avatar procedural).
+
+    Les taches sont soumises l'une apres l'autre (le service les met en file)
+    puis toutes pollees/telechargees en parallele : le temps total tend vers
+    la duree du clip le plus lent au lieu de la somme des pollings.
     """
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -340,23 +346,32 @@ def generate_scene_clips(
     start = len(existing)
     if start >= limit:
         return clips
-    for i in range(start, n):
+    todo = min(n - start, limit - len(existing))
+    jobs: list = []
+    for offset in range(todo):
+        i = start + offset
         prompt = str(prompts[i]).strip()[:600] or "cinematic subtle motion"
         video_id = submit(Path(image_paths[i]), prompt, size, duration, used_model)
-        clip_path = None
         if video_id:
-            url = _poll(video_id)
-            if url:
-                clip_path = _download(url, out_dir / f"clip_{i + 1:02d}.mp4")
-        if clip_path:
-            clips.append(clip_path)
-            print(f"   Agnes : clip {i + 1}/{n} OK")
+            jobs.append((i, video_id))
         else:
-            print(f"   Agnes : clip {i + 1}/{n} echoue (scene gardee en mode procedural)")
-        if len(clips) >= limit:
-            print(f"   Agnes : plafond de {limit} clips atteint (recycles sur les scenes suivantes)")
-            break
+            print(f"   Agnes : clip {i + 1}/{n} non soumis (scene gardee en mode procedural)")
         time.sleep(2.0)
+    if len(clips) + len(jobs) >= limit:
+        print(f"   Agnes : plafond de {limit} clips atteint (recycles sur les scenes suivantes)")
+    if jobs:
+        workers = min(4, len(jobs))
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = {pool.submit(_poll, video_id): i for i, video_id in jobs}
+            for future in as_completed(futures):
+                i = futures[future]
+                url = future.result()
+                clip_path = _download(url, out_dir / f"clip_{i + 1:02d}.mp4") if url else None
+                if clip_path:
+                    clips.append(clip_path)
+                    print(f"   Agnes : clip {i + 1}/{n} OK")
+                else:
+                    print(f"   Agnes : clip {i + 1}/{n} echoue (scene gardee en mode procedural)")
     if not clips:
         return []
     return clips
