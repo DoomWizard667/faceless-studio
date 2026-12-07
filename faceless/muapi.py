@@ -35,6 +35,30 @@ def available() -> bool:
     return bool((env("MUAPI_API_KEY") or os.environ.get("MUAPI_API_KEY") or "").strip())
 
 
+def account_balance(api_key: str | None = None) -> dict | None:
+    """Solde du compte MuAPI ({'balance': float, 'currency': str}) ou None.
+
+    Endpoint /api/v1/account/balance. Permet de distinguer une cle invalide
+    d'un compte sans credits (402 INSUFFICIENT_CREDITS).
+    """
+    import json
+    import urllib.error
+    import urllib.request
+
+    key = (api_key or env("MUAPI_API_KEY") or os.environ.get("MUAPI_API_KEY") or "").strip()
+    if not key:
+        return None
+    request = urllib.request.Request(
+        BASE_URL + "/api/v1/account/balance",
+        headers={"x-api-key": key},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except Exception:
+        return None
+
+
 def _aspect_ratio(size: tuple) -> str:
     w, h = size
     ratio = w / h
