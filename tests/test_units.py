@@ -276,3 +276,27 @@ def test_smooth_all_disabled_by_default(tmp_path, monkeypatch):
     sm = pytest.importorskip("faceless.smooth")
     monkeypatch.delenv("SMOOTH_FPS", raising=False)
     assert sm.smooth_all([tmp_path / "a.mp4"]) == []
+
+
+def test_prepare_images_keeps_scene_alignment_on_partial_pollinations(tmp_path, monkeypatch):
+    cli = pytest.importorskip("faceless.cli")
+    from faceless import pollinations
+
+    img_dir = tmp_path / "pollinations_images"
+    img_dir.mkdir()
+    style_dir = tmp_path / "images_9x16"
+    size = (1080, 1920)
+    from PIL import Image
+    for i in (1, 3):
+        Image.new("RGB", size, (200, 100, 50)).save(img_dir / f"scene_{i:02d}.png")
+
+    monkeypatch.setattr(pollinations, "generate_images",
+                        lambda *a, **k: [img_dir / "scene_01.png", img_dir / "scene_03.png"])
+    monkeypatch.setattr(pollinations, "available", lambda: True)
+    monkeypatch.setattr(cli, "fit_image", lambda src, size, dest: src)
+
+    sentences = [(0.0, 2.0, f"phrase numero {i}") for i in range(1, 4)]
+    out = cli._prepare_images(tmp_path / "void", style_dir, sentences, size, "blocky_town")
+    assert len(out) == 3
+    assert len({p.name for p in out}) == 3
+    assert (style_dir / "scene_02.png").exists()

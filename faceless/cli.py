@@ -201,7 +201,19 @@ def _prepare_images(images_dir: Path, style_dir: Path, sentences, size, style: s
                                                      size, style_suffix="")
             if generated:
                 print(f"   Pollinations (gratuit) : {len(generated)} images générées")
-                return [fit_image(p, size, style_dir / p.name) for p in generated]
+                fitted = {}
+                for p in generated:
+                    try:
+                        fitted[int(p.stem.split("_")[-1])] = fit_image(p, size, style_dir / p.name)
+                    except (IndexError, ValueError):
+                        continue
+                return [
+                    fitted.get(i + 1)
+                    or render_placeholder((sentences[i][-1] if isinstance(sentences[i], tuple) else sentences[i]),
+                                          i + 1, len(sentences), size,
+                                          style_dir / f"scene_{i + 1:02d}.png", style=style)
+                    for i in range(len(sentences))
+                ]
     paths = []
     for i, (_, _, sentence) in enumerate(sentences):
         paths.append(
