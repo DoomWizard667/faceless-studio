@@ -143,7 +143,21 @@ def _prepare_images(images_dir: Path, style_dir: Path, sentences, size, style: s
         if generated:
             print(f"   ComfyUI : {len(generated)} images générées")
             return [fit_image(p, size, style_dir / p.name) for p in generated]
-        print("   ComfyUI indisponible ou échec → placeholders procéduraux")
+        print("   ComfyUI indisponible ou échec → moteur suivant")
+    # Pollinations : images IA gratuites sans clé (tier libre 1 image / 45 s par IP)
+    if not comfy:
+        from . import pollinations
+        if pollinations.available():
+            from .config import MJ_STYLE_PRESETS
+
+            base = MJ_STYLE_PRESETS.get(style, "").split(" -- ")[0]
+            prompts = [e[-1] if isinstance(e, tuple) else e for e in sentences]
+            prompts = [pp.strip().strip(".") for pp in prompts]
+            generated = pollinations.generate_images(prompts, style_dir.parent / "pollinations_images",
+                                                     size, style_suffix=base)
+            if generated:
+                print(f"   Pollinations (gratuit) : {len(generated)} images générées")
+                return [fit_image(p, size, style_dir / p.name) for p in generated]
     paths = []
     for i, (_, _, sentence) in enumerate(sentences):
         paths.append(
