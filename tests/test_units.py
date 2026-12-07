@@ -189,3 +189,90 @@ def test_motion_prompt_patterns():
     talk = cli._motion_prompt("il m'explique la vérité")
     assert "talks" in talk
     assert "no text" in cli._motion_prompt("calme")
+
+
+# --- depthparallax (levier 2 : parallaxe 2.5D) ---
+
+
+def test_bilinear_sample_shapes_and_bounds():
+    dp = pytest.importorskip("faceless.depthparallax")
+    import numpy as np
+
+    img = np.zeros((10, 12, 3), dtype=np.float32)
+    img[:, :6] = 255.0
+    xs = np.tile(np.arange(12, dtype=np.float32), (10, 1))
+    ys = np.repeat(np.arange(10, dtype=np.float32)[:, None], 12, axis=1)
+    out = dp._bilinear(img, xs, ys)
+    assert out.shape == (10, 12, 3)
+    assert out[5, 2, 0] == 255.0
+    assert out[5, 9, 0] == 0.0
+    big = dp._bilinear(img, np.array([[100.0]]), np.array([[100.0]]))
+    assert big.shape == (1, 1, 3)
+
+
+def test_warp_frame_moves_near_pixels_more():
+    dp = pytest.importorskip("faceless.depthparallax")
+    import numpy as np
+
+    img = np.random.default_rng(0).random((32, 32, 3)).astype(np.float32) * 255
+    depth = np.zeros((32, 32), dtype=np.float32)
+    depth[:, :16] = 1.0
+    near = dp.warp_frame(img, depth, 6.0, 0.0, 1.0)
+    far = dp.warp_frame(img, np.zeros_like(depth), 6.0, 0.0, 1.0)
+    assert near.shape == img.shape
+    assert np.abs(near[:, :16] - img[:, :16]).mean() > np.abs(far[:, :16] - img[:, :16]).mean()
+
+
+def test_motion_smoothstep_and_zoom():
+    dp = pytest.importorskip("faceless.depthparallax")
+    ox0, oy0, z0 = dp._motion(0.0, 0.03, 1)
+    ox1, _, z1 = dp._motion(1.0, 0.03, 1)
+    assert ox0 == pytest.approx(-0.015)
+    assert ox1 == pytest.approx(0.015)
+    assert z1 > z0
+
+
+def test_parallax_fps_and_amplitude_env(monkeypatch):
+    dp = pytest.importorskip("faceless.depthparallax")
+    monkeypatch.setenv("PARALLAX_FPS", "60")
+    assert dp._fps() == 30
+    monkeypatch.setenv("PARALLAX_FPS", "abc")
+    assert dp._fps() == 24
+    monkeypatch.delenv("PARALLAX_FPS")
+    assert dp._fps() == 24
+    monkeypatch.setenv("PARALLAX_AMPLITUDE", "0.5")
+    assert dp._amplitude((1080, 1920)) == pytest.approx(1080 * 0.12)
+    assert dp._amplitude((1080, 1920)) == dp._amplitude((1080, 1920))
+
+
+def test_generate_scene_clips_empty_inputs(tmp_path):
+    dp = pytest.importorskip("faceless.depthparallax")
+    assert dp.generate_scene_clips([], tmp_path, [], (1080, 1920)) == []
+
+
+# --- smooth (levier 5 : lissage opt-in) ---
+
+
+def test_smooth_fps_env(monkeypatch):
+    sm = pytest.importorskip("faceless.smooth")
+    monkeypatch.setenv("SMOOTH_FPS", "30")
+    assert sm._fps() == 30
+    monkeypatch.setenv("SMOOTH_FPS", "nimp")
+    assert sm._fps() == 0
+    monkeypatch.delenv("SMOOTH_FPS")
+    assert sm._fps() == 0
+
+
+def test_smooth_video_below_floor_is_noop(tmp_path):
+    sm = pytest.importorskip("faceless.smooth")
+    fake = tmp_path / "final.mp4"
+    fake.write_bytes(b"x")
+    assert sm.smooth_video(fake, target_fps=20) is None
+    missing = tmp_path / "nope.mp4"
+    assert sm.smooth_video(missing, target_fps=30) is None
+
+
+def test_smooth_all_disabled_by_default(tmp_path, monkeypatch):
+    sm = pytest.importorskip("faceless.smooth")
+    monkeypatch.delenv("SMOOTH_FPS", raising=False)
+    assert sm.smooth_all([tmp_path / "a.mp4"]) == []

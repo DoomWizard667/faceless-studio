@@ -147,7 +147,14 @@ def _prepare_scene_clips(image_paths: list, out_dir: Path, sentences, size, anim
         if clips:
             print(f"   ComfyUI i2v (local, gratuit) : {len(clips)} clips generes")
             return clips
-        print("   ComfyUI i2v : 0 clip -> avatar anime procedural (gratuit)")
+        print("   ComfyUI i2v : 0 clip -> essai parallaxe 2.5D (gratuit, local)")
+    from . import depthparallax
+    if depthparallax.available():
+        clips = depthparallax.generate_scene_clips(scenes, out_dir, motions, size)
+        if clips:
+            print(f"   Parallaxe 2.5D (profondeur reelle, local, gratuit) : {len(clips)} clips generes")
+            return clips
+        print("   Parallaxe 2.5D : 0 clip -> avatar anime procedural (gratuit)")
         return None
     if not muapi.available() and not agnes.available():
         print("   --animate : ni MUAPI_API_KEY, ni AGNES_API_KEY, ni serveur ComfyUI -> avatar anime procedural (gratuit)")
@@ -306,6 +313,8 @@ def cmd_video(args):
             huss_on=(getattr(args, "genre", None) == "in_this_town"),
             scene_videos=scene_clips_9x16 if target == VERTICAL else None,
         )
+        from . import smooth
+        smooth.smooth_all([output])
     print(f"Terminé : {out_dir}")
 
 
@@ -377,6 +386,8 @@ def cmd_pipeline(args):
             huss_on=(args.genre == "in_this_town"),
             scene_videos=scene_clips_9x16 if target == VERTICAL else None,
         )
+        from . import smooth
+        smooth.smooth_all([output])
     print(f"[4/4] Terminé : {out_dir}")
 
 

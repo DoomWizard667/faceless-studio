@@ -207,6 +207,45 @@ et mixée sous la voix avec fondu entrée/sortie : deux pistes fournies dans `as
 fichiers .mp3/.ogg/.wav pour les utiliser ; `--music none` désactive, `--music fichier.mp3`
 impose une piste (choix automatique par défaut via le hash du sujet).
 
+#### Parallaxe 2.5D : profondeur réelle (anti-diaporama, local, gratuit)
+
+Moteur de secours **nouveau** dans la chaîne `--animate` (après Agnes/ComfyUI) :
+[`Depth-Anything-V2`](https://github.com/DepthAnything/Depth-Anything-V2) (Apache-2.0)
+estime la **profondeur de chaque scène** en local (CPU, modèle Small ~100 Mo auto-téléchargé),
+puis `faceless/depthparallax.py` re-rend la scène par **warp inverse** : les pixels proches
+bougent plus que les lointains + zoom lent → une vraie sensation de volume et de caméra libre
+au lieu d'un panoramique plat sur image fixe.
+
+```bash
+python -m faceless.cli pipeline --topic "..." --animate --formats v   # s'active tout seul si Agnes/ComfyUI absents
+# PARALLAX_FPS=16   (défaut 24 ; moins de frames = rendu plus rapide en CPU)
+# PARALLAX_AMPLITUDE=0.03  (amplitude du parallaxe, fraction de la largeur)
+```
+
+#### Lissage opt-in : interpolation de frames (30 fps)
+
+`faceless/smooth.py` interpole des frames intermédiaires via **ffmpeg minterpolate** (mci)
+pour supprimer la dernière impression de diaporama. **Opt-in** (`SMOOTH_FPS=30`) car le rendu
+par défaut reste 24 fps (gate QC ≥ 23 fps, 30 fps reste valide) et le coût CPU est important :
+
+```bash
+SMOOTH_FPS=30 python -m faceless.cli pipeline --topic "..." --animate --formats v
+```
+
+Alternative GPU nettement supérieure (non intégrée, voir roadmap ci-dessous) :
+[hzwer/Practical-RIFE](https://github.com/hzwer/Practical-RIFE) (1.1k★).
+
+#### Roadmap qualité « animation 3D » (leviers GPU — non exécutables sans GPU)
+
+- **Levier 3 — personnages animés par pose** : [fudan-generative-vision/champ](https://github.com/fudan-generative-vision/champ) (4.3k★),
+  [fudan-generative-vision/mimicmotion](https://github.com/fudan-generative-vision/mimicmotion) (2.7k★),
+  [MusePose](https://github.com/TMElyralab/MusePose) (2.7k★), [MDM](https://github.com/GuyTevet/motion-diffusion-model) (4.2k★) :
+  un squelette/pose anime le personnage cohérent `--character` scène par scène. Prérequis : GPU ≥ 12 Go.
+- **Levier 4 — vraie 3D (Blender + Blockbench)** : [bpy, Blender headless](https://docs.blender.org/api/current/)
+  + [Blockbench](https://github.com/JannisX11/blockbench) (6.3k★) pour des scènes Roblox blocky rendues en
+  véritable 3D (caméra libre, personnages articulés) ; alternative scènes complètes générées :
+  [microsoft/TRELLIS](https://github.com/microsoft/TRELLIS) (14.5k★). Prérequis : GPU + plusieurs Go de modèles.
+
 ### 5. Auditer des vidéos déjà rendues
 
 ```bash
@@ -246,6 +285,8 @@ Le pipeline est modulaire et s'appuie sur des projets open source, avec repli au
 | Voix locale légère | [hexgrad/kokoro](https://github.com/hexgrad/kokoro) (10.7k★) | Apache-2.0 | TTS local 82 M params, voix fr `ff_siwis`, `--tts kokoro` | `pip install 'faceless-studio[kokoro]'` |
 | Images IA gratuites sans clé | [Pollinations.ai](https://pollinations.ai) (Flux) | MIT (service) | Images IA générées **gratuitement, sans clé ni GPU** — tier libre 1 image/45 s par IP, le connecteur respecte le délai et retente patiemment | déjà actif par défaut (`POLLINATIONS=off` pour désactiver ; `POLLINATIONS_TOKEN` = accès sans limite) |
 | **Vidéo IA gratuite** | [lcy362/vimax-agnes](https://github.com/lcy362/vimax-agnes) + [agnes-video-generator](https://github.com/lcy362/agnes-video-generator) (MIT) → API **Agnes AI** | MIT | **Vrais clips vidéo IA (image-vidéo, 5-20 s) 100 % gratuits, sans GPU ni carte bancaire** — protocole réimplémenté dans `faceless/agnes.py` (submit `/videos` + polling, retries 429/5xx) ; servi par `--animate` en repli gratuit de MuAPI Kling | clé gratuite sur [platform.agnes-ai.com](https://platform.agnes-ai.com) → `AGNES_API_KEY` dans `.env`, puis `--animate` |
+| Profondeur 2.5D | [DepthAnything/Depth-Anything-V2](https://github.com/DepthAnything/Depth-Anything-V2) (9.3k★) | Apache-2.0 | Estimation de profondeur locale (CPU) → moteur parallaxe 2.5D anti-diaporama (`faceless/depthparallax.py`), repli gratuit de `--animate` | automatique si Agnes/ComfyUI indisponibles (`PARALLAX_FPS`, `PARALLAX_AMPLITUDE`) |
+| Lissage opt-in | ffmpeg `minterpolate` (via [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg)) | BSD-2 | Interpolation de frames 24→30 fps anti-diaporama (`faceless/smooth.py`) ; alternative GPU : [hzwer/Practical-RIFE](https://github.com/hzwer/Practical-RIFE) (1.1k★) | `SMOOTH_FPS=30` |
 | Style « In This Town » | [vladgermanyuk/in-this-town](https://github.com/vladgermanyuk/in-this-town) | MIT | Référence du format 1 phrase → short blocky 1080×1920 : structure rule-story et cadence reproduites dans le genre `in_this_town` et le style `blocky_town` (code original, aucune copie) | déjà intégré |
 | Bible de réalisation reels | [playlikemen/roblox-reels-skill](https://github.com/playlikemen/roblox-reels-skill) | MIT | Règles mesurées sur des reels viraux Roblox (1 plan/phrase, aucun plan statique, stickers synchronisés au mot, visage réservé au climax) → transposées dans `MOTIF_CYCLE`, `_sticker_clips` et `_blocky_face_scene` | déjà intégré |
 | Fond gameplay | [FujiwaraChoki/MoneyPrinter](https://github.com/FujiwaraChoki/MoneyPrinter) (14k★) | MIT | Technique « fond de gameplay + sous-titres par-dessus » (split-screen brainrot) réimplémentée en MoviePy via `--bg-video` | déjà intégré (`--bg-video`) |
