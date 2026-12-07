@@ -597,6 +597,7 @@ def build_parser() -> argparse.ArgumentParser:
     video_p.add_argument("--comfy", action="store_true", help="générer les images via un serveur ComfyUI local (COMFY_URL) sinon placeholders")
     video_p.add_argument("--animate", action="store_true", help="animer chaque scene en clip 3D via MuAPI i2v (MUAPI_API_KEY requise, sinon avatar procedural)")
     video_p.add_argument("--character", default=None, help="description fixe du personnage (cohérence visuelle entre scenes), ou CHARACTER dans .env")
+    video_p.add_argument("--genre", default=None, choices=GENRES, help="genre du texte fourni (--file/--text) : active les effets du genre, ex. le souffle « huss » d'In This Town")
     video_p.add_argument("--bg-video", default=None, help="vidéo de fond type gameplay (split-screen brainrot) : boucle, recadrée, assombrie sous la voix et les sous-titres")
     video_p.add_argument("--length", default="court", choices=["court", "1min"], help="durée cible de l'histoire")
     video_p.add_argument("--outdir", default="out")
