@@ -335,6 +335,7 @@ def generate_scene_clips(
     # clip deja genere lors d'un run precedent -> reutilise tel quel
     existing = sorted(out_dir.glob("clip_*.mp4"))
     clips: list = list(existing)
+    n = min(len(image_paths), len(prompts))
     limit = min(_max_clips(), n)
     start = len(existing)
     if start >= limit:
