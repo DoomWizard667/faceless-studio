@@ -20,8 +20,13 @@ from moviepy import (
     vfx,
 )
 
-from .audiofx import build_sound_design
-from .captions import chunk_words_by_time, render_caption_png, render_karaoke_variants
+from .audiofx import build_sound_design, master_video_audio
+from .captions import (
+    chunk_words_by_time,
+    render_caption_png,
+    render_karaoke_variants,
+    render_karaoke_variants_blocky,
+)
 from .images import PALETTES, pick_blocky_motif, render_actor_sprite
 
 
@@ -305,14 +310,21 @@ def _progress_bar(total, size, accent):
     return bar.with_position((0, 0))
 
 
-def _karaoke_clips(words, size, tmp_dir, accent):
+def _karaoke_clips(words, size, tmp_dir, accent, blocky=False):
     chunks = chunk_words_by_time(words, 3)
     clips = []
-    font_size = max(int(min(size) * 0.062), 30)
+    if blocky:
+        # sous-titres plus gros sur les reels viraux blocky
+        font_size = max(int(min(size) * 0.070), 34)
+    else:
+        font_size = max(int(min(size) * 0.062), 30)
     top = int(size[1] * (0.66 if size[1] > size[0] else 0.74))
     max_width = int(size[0] * 0.84)
     for chunk_index, chunk in enumerate(chunks):
-        variants = render_karaoke_variants(chunk["words"], tmp_dir, max_width, font_size, accent)
+        if blocky:
+            variants = render_karaoke_variants_blocky(chunk["words"], tmp_dir, max_width, font_size)
+        else:
+            variants = render_karaoke_variants(chunk["words"], tmp_dir, max_width, font_size, accent)
         chunk_words = chunk["words"]
         next_chunk_start = chunks[chunk_index + 1]["start"] if chunk_index + 1 < len(chunks) else None
         for i, (w_start, w_end, _) in enumerate(chunk_words):
@@ -492,7 +504,7 @@ def render_video(
     if captions_on:
         words = segments.get("caption_words")
         if words:
-            layers += _karaoke_clips(words, size, caption_dir, accent)
+            layers += _karaoke_clips(words, size, caption_dir, accent, blocky=style in STICKER_STYLES)
         elif segments["captions"]:
             layers += _fallback_caption_clips(segments, size, caption_dir)
 
@@ -521,6 +533,11 @@ def render_video(
             mixed.close()
     elif mixed is not None:
         mixed.close()
+    # mastering type TikTok : -14 LUFS / -2 dBTP (standard mesure sur les reels viraux)
+    try:
+        master_video_audio(out_path)
+    except Exception:
+        pass
     shutil.rmtree(caption_dir, ignore_errors=True)
     music_file = out_path.parent / "music.wav"
     music_file.unlink(missing_ok=True)

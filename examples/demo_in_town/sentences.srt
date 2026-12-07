@@ -1,103 +1,119 @@
 1
-00:00:00,000 --> 00:00:03,240
-Dans cette ville, chaque mensonge vous rend un peu plus transparent.
+00:00:00,000 --> 00:00:04,379
+Dans cette ville, il est interdit de compter les fenêtres du bâtiment de la mairie.
 
 2
-00:00:03,640 --> 00:00:06,299
-Le jardinier a nié avoir piétiné les fleurs.
+00:00:04,660 --> 00:00:07,099
+Un enfant en a compté 12 en traversant.
 
 3
-00:00:06,639 --> 00:00:08,980
-Ses mains ont blêmi pendant 2 secondes.
+00:00:07,500 --> 00:00:10,439
+Sa mère lui a couvert les yeux avant la 13e.
 
 4
-00:00:09,179 --> 00:00:09,480
-M.
+00:00:10,660 --> 00:00:12,619
+Un touriste en a photographié tout un côté.
 
 5
-00:00:09,679 --> 00:00:12,259
-Rossi a menti sur son âge pendant 20 ans.
+00:00:12,619 --> 00:00:15,519
+Sa carte mémoire était vide avant qu'il quitte la place.
 
 6
-00:00:12,480 --> 00:00:15,240
-Sa fille apprenait son prénom à ses profs.
-
-7
-00:00:15,359 --> 00:00:16,039
+00:00:15,519 --> 00:00:16,039
 Sauf moi.
 
+7
+00:00:16,039 --> 00:00:21,059
+Karim, mon coéquipier, a parié qu'il pourrait les compter de mémoire.
+
 8
-00:00:16,440 --> 00:00:18,620
-Nina, ma meilleure amie, n'a jamais menti.
+00:00:21,059 --> 00:00:22,839
+Il a tenu 2 jours.
 
 9
-00:00:18,620 --> 00:00:19,460
-À personne.
+00:00:22,839 --> 00:00:26,300
+Le 3e soir, il a récité un chiffre dans son sommeil.
 
 10
-00:00:19,460 --> 00:00:21,980
-Elle est la seule qu'on voit de loin la nuit.
+00:00:26,300 --> 00:00:27,780
+Un chiffre à 5 zéros.
 
 11
-00:00:21,980 --> 00:00:23,940
-Mardi, j'ai dit que j'avais révisé.
+00:00:28,039 --> 00:00:30,859
+Le 4e matin, la mairie affichait un avis de travaux.
 
 12
-00:00:23,940 --> 00:00:26,679
-Au miroir, mon cou a disparu jusqu'à 22h pile.
+00:00:31,320 --> 00:00:32,859
+Aucun échafaudage n'est jamais monté.
 
 13
-00:00:26,679 --> 00:00:29,620
-Hier, j'ai affronté le prof avec la vérité.
+00:00:32,859 --> 00:00:34,899
+J'ai suivi l'une d'elles à distance.
 
 14
-00:00:29,620 --> 00:00:32,100
-Il m'a regardé dans les yeux et il a reculé.
+00:00:34,899 --> 00:00:37,060
+Elle s'est arrêtée devant la mairie.
 
 15
-00:00:32,100 --> 00:00:33,619
-La nuit, la ville compte ses habitants.
+00:00:37,060 --> 00:00:37,560
+Personne n'en est sorti.
 
 16
-00:00:33,619 --> 00:00:35,979
-Cette semaine, ils m'ont cherché 40 minutes.
+00:00:37,560 --> 00:00:41,320
+Cette nuit, la même chose a frappé 3 fois à ma fenêtre.
 
 17
-00:00:35,979 --> 00:00:38,039
-J'étais devant tout le monde.
-
-18
-00:00:38,039 --> 00:00:40,840
-Cette nuit, Nina a frappé à ma fenêtre.
-
-19
-00:00:40,840 --> 00:00:41,399
+00:00:41,320 --> 00:00:42,439
 Au 4e étage.
 
-20
-00:00:41,740 --> 00:00:42,280
+18
+00:00:42,880 --> 00:00:43,159
 Sans escalier.
 
+19
+00:00:43,159 --> 00:00:51,179
+La semaine suivante, j'ai compté : 9 enveloppes identiques sont passées de porte en porte, toujours vers le haut de la rue.
+
+20
+00:00:51,179 --> 00:00:54,399
+Mardi, toute la rue était dehors à 6h du matin.
+
 21
-00:00:42,659 --> 00:00:44,399
-Et je la voyais à peine.
+00:00:54,399 --> 00:00:54,960
+Personne ne se parlait.
 
 22
-00:00:44,679 --> 00:00:50,439
-J'ai compris en regardant la photo de classe : les adultes ne disparaissent pas à cause des mensonges.
+00:00:54,960 --> 00:00:57,939
+Tout le monde regardait la même maison.
 
 23
-00:00:50,439 --> 00:00:53,159
-Ils disparaissent parce qu'on a arrêté de les regarder.
+00:00:57,939 --> 00:01:02,219
+Le lendemain, les affiches de la ville étaient toutes tournées contre les murs.
 
 24
-00:00:53,159 --> 00:00:57,859
-La ville entière est devenue pâle le jour où les écrans ont remplacé les visages.
+00:01:02,219 --> 00:01:02,560
+Les 400.
 
 25
-00:00:57,859 --> 00:01:00,299
-Ce soir, regardez quelqu'un 10 secondes sans écran.
+00:01:02,560 --> 00:01:03,579
+Sauf une.
 
 26
-00:01:00,299 --> 00:01:08,700
-S'il vous regarde aussi, dites-le en commentaire. soir regardez quelqu 'un dix secondes sans écrans Si vous regardez aussi dites -lui en commentaire
+00:01:03,579 --> 00:01:08,359
+J'ai compris quand Karim a récité le chiffre une seconde fois, identique au premier.
+
+27
+00:01:08,680 --> 00:01:10,579
+Le bâtiment ne défendait pas son nombre.
+
+28
+00:01:10,579 --> 00:01:11,500
+Il le vérifiait.
+
+29
+00:01:11,500 --> 00:01:13,939
+Comptez les fenêtres de votre propre mairie.
+
+30
+00:01:13,939 --> 00:01:23,959
+Et dites en commentaire si quelqu'un vous a regardé le faire. Comptez les fenêtres de votre propre mairie Et dites en commentaire si quelqu 'un vous a regardé le faire

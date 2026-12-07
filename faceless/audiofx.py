@@ -109,3 +109,78 @@ def build_sound_design(total: float, scene_starts: list, out_path: Path, seed: i
     peak = np.max(np.abs(stereo)) or 1.0
     stereo = stereo * (0.55 / peak)
     return _write_wav(Path(out_path), stereo)
+
+
+def _ffmpeg() -> str:
+    import imageio_ffmpeg
+
+    return imageio_ffmpeg.get_ffmpeg_exe()
+
+
+def _measure_loudness(video_path: Path, lufs: float, tp: float) -> dict | None:
+    """Passe 1 du loudnorm deux passes : renvoie les mesures du flux audio."""
+    import json
+    import re
+    import subprocess
+
+    cmd = [
+        _ffmpeg(), "-hide_banner", "-nostats", "-i", str(video_path),
+        "-map", "0:a", "-af", f"loudnorm=I={lufs}:TP={tp}:LRA=9:print_format=json",
+        "-f", "null", "-",
+    ]
+    try:
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
+    except Exception:
+        return None
+    match = re.search(r"\{[^{}]*\"input_i\"[^{}]*\}", result.stderr, re.S)
+    if not match:
+        return None
+    try:
+        return json.loads(match.group(0))
+    except Exception:
+        return None
+
+
+def master_video_audio(video_path: str | Path, lufs: float = -14.0, tp: float = -2.0) -> bool:
+    """Mastering type TikTok/Instagram : -14 LUFS integrates, true peak limite a tp.
+
+    Deux passes loudnorm (mesure puis application lineaire) + re-encodage AAC.
+    Renvoie True si le master a ete applique, False sinon (repli silencieux).
+    """
+    import subprocess
+    from pathlib import Path as _Path
+
+    video_path = _Path(video_path)
+    measures = _measure_loudness(video_path, lufs, tp)
+    tmp = video_path.with_suffix(".master.mp4")
+    if measures:
+        filter_str = (
+            f"loudnorm=I={lufs}:TP={tp}:LRA=9:"
+            f"measured_I={measures.get('input_i', lufs)}:"
+            f"measured_TP={measures.get('input_tp', tp)}:"
+            f"measured_LRA={measures.get('input_lra', 7)}:"
+            f"measured_thresh={measures.get('input_thresh', -30)}:"
+            f"offset={measures.get('target_offset', 0)}:linear=true"
+        )
+    else:
+        filter_str = f"loudnorm=I={lufs}:TP={tp}:LRA=9"
+    # limiteur dur : loudnorm seul laisse parfois passer 1 dB au-dessus de la cible
+    limit = round(10 ** (tp / 20.0), 4)
+    filter_str += f",alimiter=limit={limit}:level=false:asc=1"
+    cmd = [
+        _ffmpeg(), "-y", "-loglevel", "error", "-i", str(video_path),
+        "-map", "0:v", "-c:v", "copy",
+        "-map", "0:a", "-af", filter_str,
+        "-c:a", "aac", "-b:a", "192k", "-ar", "44100",
+        str(tmp),
+    ]
+    try:
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
+        if result.returncode != 0 or not tmp.exists():
+            tmp.unlink(missing_ok=True)
+            return False
+        tmp.replace(video_path)
+        return True
+    except Exception:
+        tmp.unlink(missing_ok=True)
+        return False

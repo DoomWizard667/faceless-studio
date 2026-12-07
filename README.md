@@ -128,6 +128,21 @@ alterné **combiné à une dérive verticale sinusoïdale** et une respiration d
 (fines + gros points flous), punch d'échelle d'ouverture, barre de progression, et sous-titres
 karaoké avec mot actif surligné, **pop d'échelle** et flottement vertical (style CapCut).
 
+### Calage sur les reels viraux (mesures issues de 6 vidéos de référence)
+
+Le rendu applique désormais les standards **mesurés** sur les vidéos « In This Town » qui
+marchent (voir `references/REFERENCES.md` et `references/_analysis/RAPPORT_STYLE.md`) :
+
+- **Mastering audio -14 LUFS / plafond -2 dBTP** (loudnorm ffmpeg 2 passes + limiteur) —
+  la même loudness intégrée que les 6 références (-14.1/-14.2 LUFS), mur de son continu
+  grâce à la musique CC0 permanente sous la voix ;
+- **Sous-titres jaunes vifs contour noir épais** en minuscules, mot-clé en **blanc**
+  (style blocky : jaune `#FFDE31`, sans karaoké progressif, chunks nets de 3 mots) ;
+- **Durée cible 90-110 s** pour le genre `in_this_town` (`--length 1min` ajoute 5 beats
+  d'escalade au lieu de 2 — les références durent 1:31 à 2:39, pas 60 s) ;
+- **Palette `blocky_town` saturée** (×1.22) : plein jour, ciel bleu, herbe verte — le
+  contraste histoire inquiétante / visuel enfantin qui fait le sel de la niche.
+
 ### Personnages qui bougent (codes viraux « In This Town »)
 
 En styles blocky/cartoon, **le même avatar « moi » traverse chaque scène** en action réelle :

@@ -9,7 +9,7 @@ from .audiofx import SR, _write_wav
 from .config import ASSETS_DIR
 
 MUSIC_DIR = ASSETS_DIR / "music"
-MUSIC_GAIN = 0.14
+MUSIC_GAIN = 0.18
 FADE_IN = 1.6
 FADE_OUT = 2.8
 AUDIO_EXTS = {".mp3", ".ogg", ".wav", ".m4a", ".flac"}

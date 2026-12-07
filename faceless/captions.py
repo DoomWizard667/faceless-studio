@@ -117,6 +117,47 @@ def render_caption_png(
     return out_path
 
 
+BLOCKY_CAPTION_FILL = (255, 222, 49)   # jaune vif, standard des reels viraux
+BLOCKY_CAPTION_ACCENT = (255, 255, 255)  # mot cle en blanc qui ressort
+
+
+def render_karaoke_variants_blocky(
+    words: list,
+    out_dir: str | Path,
+    max_width: int,
+    font_size: int = 72,
+) -> list:
+    """Variante calquee sur les reels 'In this town' : minuscules, jaune vif,
+    contour noir epais + ombre, mot actif en blanc (changement net, sans karaoke
+    progressif)."""
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    font = _load_font(font_size)
+    display = [w[2].strip().lower() for w in words]
+    lines = _layout_lines(display, font, max_width)
+    line_height = int(font_size * 1.24)
+    stroke_width = max(int(font_size * 0.16), 6)
+    variants = []
+    for i in range(len(words)):
+        image = _draw_words(
+            lines,
+            i,
+            font,
+            max_width,
+            line_height,
+            fill=BLOCKY_CAPTION_FILL + (255,),
+            accent=BLOCKY_CAPTION_ACCENT + (255,),
+            stroke=(0, 0, 0, 255),
+            stroke_width=stroke_width,
+            box=False,
+            shadow=True,
+        )
+        path = out_dir / f"karaoke_{i:03d}.png"
+        image.save(path)
+        variants.append(path)
+    return variants
+
+
 def render_karaoke_variants(
     words: list,
     out_dir: str | Path,

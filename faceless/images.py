@@ -53,7 +53,7 @@ PALETTES = {
         "ink": (22, 26, 38),
         "skin": (246, 206, 120),
         "grain": 3,
-        "saturation": 1.12,
+        "saturation": 1.22,
         "blocky": True,
         "flat": True,
     },

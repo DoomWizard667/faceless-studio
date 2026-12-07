@@ -170,13 +170,25 @@ IN_TOWN_EXTRA_BEATS = [
     "La semaine suivante, j'ai compté : 9 enveloppes identiques sont passées de porte en porte, toujours vers le haut de la rue.",
     "J'ai suivi l'une d'elles à distance. Elle s'est arrêtée devant la mairie. Personne n'en est sorti.",
     "Cette nuit, la même chose a frappé 3 fois à ma fenêtre. Au 4e étage. Sans escalier.",
+    "Mardi, toute la rue était dehors à 6h du matin. Personne ne se parlait. Tout le monde regardait la même maison.",
+    "Le lendemain, les affiches de la ville étaient toutes tournées contre les murs. Les 400. Sauf une.",
+    "Un soir, j'ai vu le facteur s'arrêter devant chez nous. Il a posé une enveloppe. Puis il a attendu que je la prenne.",
+    "Chaque nuit, le même rêve : la rue, exactement la même. Sauf que les fenêtres sont allumées dans un ordre différent.",
+    "Hier, j'ai demandé à ma mère ce qu'elle faisait à 3h du matin. Elle a dit : de la même chose que toi. Nous ne faisons rien.",
 ]
+
+# '1min' cible maintenant 90-110 s (duree mesuree des reels viraux de la niche)
+IN_TOWN_1MIN_EXTRAS = 5
 
 
 def _in_town_story(topic: str, genre: str, rng: random.Random, length: str = "court") -> Story:
     data = dict(rng.choice(IN_TOWN_STORIES))
     if length == "1min":
-        extras = rng.sample(data.get("extras", IN_TOWN_EXTRA_BEATS), 2)
+        # pool d'extraits : ceux de l'histoire si dispo, completes par le pool commun
+        own = list(data.get("extras", []))
+        common = [b for b in IN_TOWN_EXTRA_BEATS if b not in own]
+        pool = own + common
+        extras = rng.sample(pool, min(IN_TOWN_1MIN_EXTRAS, len(pool)))
         base = [data["rule"], data["small"], data["huge"], "Sauf moi.", data["friend"],
                 data["test1"], data["test2"]] + extras + [data["twist"], data["closer"]]
     else:
