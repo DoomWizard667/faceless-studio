@@ -99,21 +99,39 @@ def _motion_prompt(sentence: str) -> str:
 
 
 def _prepare_scene_clips(image_paths: list, out_dir: Path, sentences, size, animate: bool) -> list | None:
-    """Anime chaque scene en vrai clip video 3D via MuAPI i2v (--animate + cle).
-    Sans cle ou en cas d'echec : None -> avatar procedural anime (gratuit)."""
+    """Anime chaque scene en vrai clip video IA (--animate).
+    Chaine : MuAPI Kling (payant, credits) -> Agnes AI (GRATUIT, cle gratuite
+    sur platform.agnes-ai.com) -> avatar procedural anime (gratuit)."""
     if not animate:
         return None
-    from . import muapi
-    if not muapi.available():
-        print("   --animate : MUAPI_API_KEY absente -> avatar anime procedural (gratuit)")
-        return None
     prompts = [e[-1] if isinstance(e, tuple) else e for e in sentences]
-    return muapi.generate_scene_clips(
-        [image_paths[i % len(image_paths)] for i in range(len(prompts))],
-        out_dir,
-        [_motion_prompt(pp) for pp in prompts],
-        size,
-    )
+    scenes = [image_paths[i % len(image_paths)] for i in range(len(prompts))]
+    from . import muapi
+    if muapi.available():
+        clips = muapi.generate_scene_clips(
+            scenes,
+            out_dir,
+            [_motion_prompt(pp) for pp in prompts],
+            size,
+        )
+        if clips:
+            return clips
+        print("   MuAPI : 0 clip (credits ?) -> essai Agnes AI (gratuit)")
+    from . import agnes
+    if agnes.available():
+        clips = agnes.generate_scene_clips(
+            scenes,
+            out_dir,
+            [_motion_prompt(pp) for pp in prompts],
+            size,
+        )
+        if clips:
+            print(f"   Agnes AI (gratuit) : {len(clips)} clips IA generes")
+            return clips
+        print("   Agnes : 0 clip -> avatar anime procedural (gratuit)")
+    else:
+        print("   --animate : ni MUAPI_API_KEY ni AGNES_API_KEY -> avatar anime procedural (gratuit)")
+    return None
 
 
 def _prepare_images(images_dir: Path, style_dir: Path, sentences, size, style: str,
