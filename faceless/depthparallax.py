@@ -144,6 +144,24 @@ def _amplitude(size: tuple) -> float:
     return size[0] * max(0.005, min(ratio, 0.12))
 
 
+def _max_clips() -> int:
+    """Plafond de clips uniques : au-dela, ils sont recycles sur les scenes
+    suivantes (25 lecteurs ffmpeg simultanes = OOM dans un conteneur 4 Go)."""
+    try:
+        return max(2, min(16, int(os.environ.get("PARALLAX_MAX_CLIPS", "8"))))
+    except ValueError:
+        return 8
+
+
+def _encode_size(size: tuple) -> tuple:
+    """Encodage 720p max (hauteur) : upsample au rendu, RAM lecteur /2.5."""
+    width, height = size
+    if height <= 1280:
+        return size
+    scale = 1280 / height
+    return (max(2, int(width * scale) // 2 * 2), 1280)
+
+
 def _encode_frames(frames, size: tuple, fps: int, clip_path: Path) -> bool:
     """Encode un generateur de frames (RGB uint8) en MP4 via un pipe ffmpeg :
     une seule frame en memoire a la fois (une liste complete de frames
@@ -205,17 +223,19 @@ def generate_scene_clips(
         return []
     fps = _fps()
     amplitude = _amplitude(size)
+    encode_size = _encode_size(size)
+    limit = min(_max_clips(), n)
     clips = []
-    for i in range(n):
+    for i in range(limit):
         clip_path = out_dir / f"clip_{i + 1:02d}.mp4"
         if clip_path.exists():
             clips.append(clip_path)
             continue
-        frames = parallax_frames(image_paths[i], size, int(duration * fps), amplitude,
+        frames = parallax_frames(image_paths[i], encode_size, int(duration * fps), amplitude,
                                  seed_sign=1 if i % 2 == 0 else -1)
         if frames is None:
             return clips if clips else []
-        if not _encode_frames(frames, size, fps, clip_path):
+        if not _encode_frames(frames, encode_size, fps, clip_path):
             clip_path.unlink(missing_ok=True)
             if clips:
                 break

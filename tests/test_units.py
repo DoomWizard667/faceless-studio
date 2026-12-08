@@ -320,3 +320,13 @@ def test_encode_frames_streams_tiny_clip(tmp_path):
     assert out.exists() and out.stat().st_size > 0
     bad = tmp_path / "clip_02.mp4"
     assert not dp._encode_frames(iter([]), size, 8, bad)
+
+
+def test_parallax_encode_size_and_cap(monkeypatch):
+    dp = pytest.importorskip("faceless.depthparallax")
+    assert dp._encode_size((1080, 1920)) == (720, 1280)
+    assert dp._encode_size((1080, 1080)) == (1080, 1080)
+    monkeypatch.setenv("PARALLAX_MAX_CLIPS", "99")
+    assert dp._max_clips() == 16
+    monkeypatch.setenv("PARALLAX_MAX_CLIPS", "abc")
+    assert dp._max_clips() == 8
