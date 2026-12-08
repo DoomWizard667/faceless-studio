@@ -222,4 +222,20 @@ def generate_scene_clips(
             return []
         clips.append(clip_path)
         print(f"   Parallaxe 2.5D : clip {i + 1}/{n} OK")
+    release()
     return clips
+
+
+def release() -> None:
+    """Libere le modele de profondeur (torch reste resident ~1-2 Go sinon,
+    et fait exploser la RAM du rendu final dans un conteneur limite)."""
+    global _depth_pipe
+    _depth_pipe = None
+    try:
+        import gc
+        import torch
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+    except ImportError:
+        pass
