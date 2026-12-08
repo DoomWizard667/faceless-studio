@@ -138,7 +138,18 @@ def synthesize(text: str, out_path: str | Path, voice: str | None = None, engine
         except Exception as error:
             if engine == "piper":
                 raise
-            print(f"[tts] Piper indisponible ({error}) → Edge-TTS")
+            print(f"[tts] Piper indisponible ({error}) → moteur suivant")
+
+    if engine in ("kokoro", "auto") and not used_local:
+        try:
+            from .tts_kokoro import kokoro_speak
+
+            kokoro_speak(text, out_path, voice=env("KOKORO_VOICE") or None)
+            used_local = True
+        except Exception as error:
+            if engine == "kokoro":
+                raise
+            print(f"[tts] Kokoro indisponible ({error}) → moteur suivant")
 
     if not used_local and engine == "elevenlabs":
         api_key = env("ELEVENLABS_API_KEY")

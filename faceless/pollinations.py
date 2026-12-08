@@ -24,9 +24,10 @@ def available() -> bool:
 
 
 def _seed_for(prompt: str, index: int) -> int:
-    """Graine deterministe par phrase : meme histoire -> memes images (reproductible)."""
+    """Graine deterministe par phrase : meme histoire -> memes images (reproductible).
+    Clamp 31 bits : le service rejette en HTTP 400 les seeds > 2^31 - 1."""
     digest = hashlib.sha256(f"{prompt}#{index}".encode("utf-8")).hexdigest()
-    return int(digest[:8], 16)
+    return int(digest[:8], 16) % (2**31 - 1)
 
 
 def _retry_after(exc: Exception) -> float:
@@ -91,11 +92,26 @@ def generate_images(
         full_prompt = f"{prompt} {style_suffix}".strip()
         seed = _seed_for(full_prompt, index)
         dest = out_dir / f"scene_{index:02d}.png"
+        if dest.exists():
+            paths.append(dest)
+            continue
+        # HTTP 400 = refus deterministe du couple (prompt, seed) par Flux ->
+        # prompt neutre (style seul) + seed variant a chaque tentative.
+        safe_prompt = f"cinematic scene, {style_suffix}".strip() or "cinematic scene"
         data = None
         for attempt in range(MAX_ATTEMPTS):
             try:
-                data = _fetch(full_prompt, width, height, seed, model_name, token)
+                data = _fetch(full_prompt, width, height, seed + attempt * 101, model_name, token)
                 break
+            except urllib.error.HTTPError as exc:
+                if exc.code == 400:
+                    full_prompt = safe_prompt
+                wait = _retry_after(exc)
+                if attempt + 1 >= MAX_ATTEMPTS:
+                    failures += 1
+                    print(f"   Pollinations scene {index} : {exc}")
+                    break
+                time.sleep(min(wait, 90.0))
             except Exception as exc:  # noqa: BLE001
                 wait = _retry_after(exc)
                 if attempt + 1 >= MAX_ATTEMPTS:

@@ -4,7 +4,6 @@ import math
 import random
 import re
 import shutil
-import wave
 from pathlib import Path
 
 import numpy as np
@@ -12,7 +11,6 @@ from moviepy import (
     AudioArrayClip,
     AudioFileClip,
     ColorClip,
-    CompositeAudioClip,
     CompositeVideoClip,
     ImageClip,
     VideoClip,
@@ -21,6 +19,7 @@ from moviepy import (
 )
 
 from .audiofx import build_sound_design, master_video_audio
+from PIL import Image
 from .captions import (
     chunk_words_by_time,
     render_caption_png,
@@ -128,7 +127,6 @@ def _ambient_light_clip(size, total):
 def _particles(size, total, accent):
     rng = random.Random(3)
     clips = []
-    dot_png = None
     from PIL import Image, ImageDraw, ImageFilter
 
     radius = max(int(min(size) * 0.005), 3)
@@ -202,10 +200,18 @@ MOTION_KEYWORDS = [
 ]
 
 
-def _animated_scene_clip(mp4_path: Path, size: tuple, start: float, duration: float):
+def _animated_scene_clip(mp4_path: Path, size: tuple, start: float, duration: float,
+                         readers: dict | None = None):
     """Clip i2v (MuAPI/Kling) recadre cover a la taille cible et boucle s'il est
-    plus court que la scene — la scene entiere BOUGE (codes viraux)."""
-    clip = VideoFileClip(str(mp4_path))
+    plus court que la scene — la scene entiere BOUGE (codes viraux).
+
+    `readers` partage UN lecteur ffmpeg par fichier de clip : ouvrir 25 lecteurs
+    simultanes fait exploser la RAM (un OOM-kill par scene video)."""
+    clip = None if readers is None else readers.get(mp4_path)
+    if clip is None:
+        clip = VideoFileClip(str(mp4_path))
+        if readers is not None:
+            readers[mp4_path] = clip
     scale = max(size[0] / clip.w, size[1] / clip.h)
     clip = clip.resized(scale)
     x0 = max(0, (clip.w - size[0]) / 2)
@@ -328,7 +334,6 @@ def _sticker_png(text: str, height_ratio: float, rotate: float, accent) -> Image
 
 def _sticker_clips(sentences, size, tmp_dir, accent, rng):
     """Stickers synchronises : apparaissent au milieu des scenes impaires (hors ouverture)."""
-    import random as _random
 
     clips = []
     for i, (start, end, _) in enumerate(sentences):
@@ -510,6 +515,7 @@ def render_video(
         sentences = [(0.0, total, "")]
 
     n_images = len(image_paths)
+    scene_readers: dict = {}
     caption_dir = out_path.parent / "tmp_captions"
     shutil.rmtree(caption_dir, ignore_errors=True)
     caption_dir.mkdir(parents=True, exist_ok=True)
@@ -531,7 +537,8 @@ def render_video(
             if candidate.exists():
                 scene_mp4 = candidate
         if scene_mp4 is not None:
-            clip = _animated_scene_clip(scene_mp4, size, scene_start, duration)
+            clip = _animated_scene_clip(scene_mp4, size, scene_start, duration,
+                                        readers=scene_readers)
         else:
             clip = _scene_clip(
                 image_path,
@@ -609,6 +616,11 @@ def render_video(
         logger=None,
     )
     final.close()
+    for reader in scene_readers.values():
+        try:
+            reader.close()
+        except Exception:  # noqa: BLE001
+            pass
     if voice_path:
         audio.close()
         if mixed is not audio:

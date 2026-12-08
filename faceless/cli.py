@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import random
 import re
 import sys
@@ -90,28 +91,39 @@ MOTION_PROMPTS = [
 _MOTION_DEFAULT = "the blocky character walks calmly, camera glides like a drone, slow push-in"
 
 
-def _motion_prompt(sentence: str) -> str:
+def resolve_character(explicit: str | None = None) -> str:
+    """Description de personnage fixe (--character ou CHARACTER) — cohérence visuelle."""
+    return (explicit or os.environ.get("CHARACTER") or "").strip()
+
+
+def _motion_prompt(sentence: str, character: str = "") -> str:
     lowered = sentence.lower()
     for pattern, prompt in MOTION_PROMPTS:
         if re.search(pattern, lowered):
             return f"Blocky toy 3D Roblox style, {prompt}, no text, no logos"
-    return f"Blocky toy 3D Roblox style, {_MOTION_DEFAULT}, no text, no logos"
+    motion = f"Blocky toy 3D Roblox style, {_MOTION_DEFAULT}, no text, no logos"
+    if character:
+        motion = motion.replace("the blocky character", character, 1)
+    return motion
 
 
-def _prepare_scene_clips(image_paths: list, out_dir: Path, sentences, size, animate: bool) -> list | None:
+def _prepare_scene_clips(image_paths: list, out_dir: Path, sentences, size, animate: bool,
+                         character: str = "", comfy: bool = False) -> list | None:
     """Anime chaque scene en vrai clip video IA (--animate).
     Chaine : MuAPI Kling (payant, credits) -> Agnes AI (GRATUIT, cle gratuite
-    sur platform.agnes-ai.com) -> avatar procedural anime (gratuit)."""
+    sur platform.agnes-ai.com) -> ComfyUI local i2v (GRATUIT, sans cle) ->
+    avatar procedural anime (gratuit)."""
     if not animate:
         return None
     prompts = [e[-1] if isinstance(e, tuple) else e for e in sentences]
     scenes = [image_paths[i % len(image_paths)] for i in range(len(prompts))]
+    motions = [_motion_prompt(pp, character) for pp in prompts]
     from . import muapi
     if muapi.available():
         clips = muapi.generate_scene_clips(
             scenes,
             out_dir,
-            [_motion_prompt(pp) for pp in prompts],
+            motions,
             size,
         )
         if clips:
@@ -122,42 +134,61 @@ def _prepare_scene_clips(image_paths: list, out_dir: Path, sentences, size, anim
         clips = agnes.generate_scene_clips(
             scenes,
             out_dir,
-            [_motion_prompt(pp) for pp in prompts],
+            motions,
             size,
         )
         if clips:
             print(f"   Agnes AI (gratuit) : {len(clips)} clips IA generes")
             return clips
-        print("   Agnes : 0 clip -> avatar anime procedural (gratuit)")
-    else:
-        print("   --animate : ni MUAPI_API_KEY ni AGNES_API_KEY -> avatar anime procedural (gratuit)")
+        print("   Agnes : 0 clip -> essai ComfyUI local (gratuit)")
+    if comfy:
+        from . import comfyvid
+        clips = comfyvid.generate_scene_clips(scenes, out_dir, motions, size)
+        if clips:
+            print(f"   ComfyUI i2v (local, gratuit) : {len(clips)} clips generes")
+            return clips
+        print("   ComfyUI i2v : 0 clip -> essai parallaxe 2.5D (gratuit, local)")
+    from . import depthparallax
+    if depthparallax.available():
+        clips = depthparallax.generate_scene_clips(scenes, out_dir, motions, size)
+        if clips:
+            print(f"   Parallaxe 2.5D (profondeur reelle, local, gratuit) : {len(clips)} clips generes")
+            return clips
+        print("   Parallaxe 2.5D : 0 clip -> avatar anime procedural (gratuit)")
+        return None
+    if not muapi.available() and not agnes.available():
+        print("   --animate : ni MUAPI_API_KEY, ni AGNES_API_KEY, ni serveur ComfyUI -> avatar anime procedural (gratuit)")
     return None
 
 
+def _scene_prompts(sentences, style: str, character: str = "") -> list:
+    """Prompt final par scene : phrase + style + personnage fixe (cohérence)."""
+    from .config import MJ_STYLE_PRESETS
+
+    base = MJ_STYLE_PRESETS.get(style, "").split(" -- ")[0]
+    prompts = [e[-1] if isinstance(e, tuple) else e for e in sentences]
+    prompts = [pp.strip().strip(".") for pp in prompts]
+    suffix = " ".join(part for part in (base, character) if part)
+    return [f"{pp} {suffix}".strip() for pp in prompts] if suffix else prompts
+
+
 def _prepare_images(images_dir: Path, style_dir: Path, sentences, size, style: str,
-                    comfy: bool = False, comfy_dir: Path | None = None) -> list:
+                    comfy: bool = False, comfy_dir: Path | None = None,
+                    character: str = "") -> list:
     custom = sorted(images_dir.glob("*.png")) + sorted(images_dir.glob("*.jpg")) if images_dir.exists() else []
     if custom:
         return [fit_image(p, size, style_dir / p.name) for p in custom]
+    prompts = _scene_prompts(sentences, style, character)
     from . import muapi
     if muapi.available():
-        from .config import MJ_STYLE_PRESETS
-
-        base = MJ_STYLE_PRESETS.get(style, "").split(" -- ")[0]
-        prompts = [e[-1] if isinstance(e, tuple) else e for e in sentences]
-        prompts = [pp.strip().strip(".") for pp in prompts]
-        generated = muapi.generate_images(prompts, style_dir.parent / "muapi_images", size, style_suffix=base)
+        generated = muapi.generate_images(prompts, style_dir.parent / "muapi_images", size, style_suffix="")
         if generated:
             print(f"   MuAPI : {len(generated)} images generees")
             return [fit_image(p, size, style_dir / p.name) for p in generated]
     if comfy and comfy_dir is not None:
         from .imggen import generate_images
-        from .config import MJ_STYLE_PRESETS
 
-        base = MJ_STYLE_PRESETS.get(style, "").split(" -- ")[0]
-        prompts = [e[-1] if isinstance(e, tuple) else e for e in sentences]
-        prompts = [pp.strip().strip(".") for pp in prompts]
-        generated = generate_images(prompts, comfy_dir, size, style_suffix=base)
+        generated = generate_images(prompts, comfy_dir, size, style_suffix="")
         if generated:
             print(f"   ComfyUI : {len(generated)} images générées")
             return [fit_image(p, size, style_dir / p.name) for p in generated]
@@ -166,16 +197,23 @@ def _prepare_images(images_dir: Path, style_dir: Path, sentences, size, style: s
     if not comfy:
         from . import pollinations
         if pollinations.available():
-            from .config import MJ_STYLE_PRESETS
-
-            base = MJ_STYLE_PRESETS.get(style, "").split(" -- ")[0]
-            prompts = [e[-1] if isinstance(e, tuple) else e for e in sentences]
-            prompts = [pp.strip().strip(".") for pp in prompts]
             generated = pollinations.generate_images(prompts, style_dir.parent / "pollinations_images",
-                                                     size, style_suffix=base)
+                                                     size, style_suffix="")
             if generated:
                 print(f"   Pollinations (gratuit) : {len(generated)} images générées")
-                return [fit_image(p, size, style_dir / p.name) for p in generated]
+                fitted = {}
+                for p in generated:
+                    try:
+                        fitted[int(p.stem.split("_")[-1])] = fit_image(p, size, style_dir / p.name)
+                    except (IndexError, ValueError):
+                        continue
+                return [
+                    fitted.get(i + 1)
+                    or render_placeholder((sentences[i][-1] if isinstance(sentences[i], tuple) else sentences[i]),
+                                          i + 1, len(sentences), size,
+                                          style_dir / f"scene_{i + 1:02d}.png", style=style)
+                    for i in range(len(sentences))
+                ]
     paths = []
     for i, (_, _, sentence) in enumerate(sentences):
         paths.append(
@@ -204,8 +242,10 @@ def cmd_story(args):
         print(prompt)
 
 
-def _write_mj_prompts(sentences, style: str, out_dir: Path) -> None:
+def _write_mj_prompts(sentences, style: str, out_dir: Path, character: str = "") -> None:
     base = MJ_STYLE_PRESETS.get(style, MJ_STYLE_PRESETS["dark_cinematic"])
+    if character:
+        base = f"{base}, {character}"
     lines = []
     for i, entry in enumerate(sentences):
         sentence = entry[-1] if isinstance(entry, tuple) else entry
@@ -248,18 +288,21 @@ def cmd_video(args):
         segments = synthesize(text, voice_path, voice=args.voice_name, engine=getattr(args, "tts", None))
     write_srt(segments["captions"] or segments["sentences"], out_dir / "captions.srt")
     write_srt(segments["sentences"], out_dir / "sentences.srt")
-    _write_mj_prompts(segments["sentences"], args.style, out_dir)
+    character = resolve_character(getattr(args, "character", None))
+    _write_mj_prompts(segments["sentences"], args.style, out_dir, character)
     music_path = _resolve_music(args.music, out_dir.name)
     animate = getattr(args, "animate", False)
     scene_clips_9x16 = None
     if animate:
         first_images = _prepare_images(Path(args.images) if args.images else Path("/nonexistent"),
                                        out_dir / "images_9x16", segments["sentences"], VERTICAL, args.style,
-                                       comfy=getattr(args, "comfy", False), comfy_dir=out_dir / "comfy_9x16")
+                                       comfy=getattr(args, "comfy", False), comfy_dir=out_dir / "comfy_9x16",
+                                       character=character)
         scene_clips_9x16 = _prepare_scene_clips(first_images, out_dir / "clips_9x16",
-                                                segments["sentences"], VERTICAL, animate)
+                                                segments["sentences"], VERTICAL, animate,
+                                                character=character, comfy=getattr(args, "comfy", False))
         if scene_clips_9x16:
-            print(f"   {len(scene_clips_9x16)} clips 3D animes (MuAPI i2v)")
+            print(f"   {len(scene_clips_9x16)} clips 3D animes (i2v)")
     for label, size in _sizes(args.formats):
         target = VERTICAL if size[1] > size[0] else HORIZONTAL
         output = out_dir / f"final_{label}.mp4"
@@ -270,7 +313,8 @@ def cmd_video(args):
             segments,
             _prepare_images(Path(args.images) if args.images else Path("/nonexistent"),
                             out_dir / f"images_{label}", segments["sentences"], target, args.style,
-                            comfy=getattr(args, "comfy", False), comfy_dir=out_dir / f"comfy_{label}"),
+                            comfy=getattr(args, "comfy", False), comfy_dir=out_dir / f"comfy_{label}",
+                            character=character),
             target,
             output,
             captions_on=not args.no_captions,
@@ -281,6 +325,8 @@ def cmd_video(args):
             huss_on=(getattr(args, "genre", None) == "in_this_town"),
             scene_videos=scene_clips_9x16 if target == VERTICAL else None,
         )
+        from . import smooth
+        smooth.smooth_all([output])
     print(f"Terminé : {out_dir}")
 
 
@@ -307,7 +353,8 @@ def cmd_pipeline(args):
     segments = synthesize(story.text, voice_path, voice=args.voice_name, engine=getattr(args, "tts", None))
     write_srt(segments["captions"] or segments["sentences"], out_dir / "captions.srt")
     write_srt(segments["sentences"], out_dir / "sentences.srt")
-    _write_mj_prompts(segments["sentences"], args.style, out_dir)
+    character = resolve_character(getattr(args, "character", None))
+    _write_mj_prompts(segments["sentences"], args.style, out_dir, character)
     print("[3/4] Images + rendu...")
     music_path = _resolve_music(args.music, _slug(args.topic))
     animate = getattr(args, "animate", False)
@@ -317,11 +364,13 @@ def cmd_pipeline(args):
             Path(args.images) if args.images else Path("/nonexistent"),
             out_dir / "images_9x16", segments["sentences"], VERTICAL, args.style,
             comfy=getattr(args, "comfy", False), comfy_dir=out_dir / "comfy_9x16",
+            character=character,
         )
         scene_clips_9x16 = _prepare_scene_clips(first_images, out_dir / "clips_9x16",
-                                                segments["sentences"], VERTICAL, animate)
+                                                segments["sentences"], VERTICAL, animate,
+                                                character=character, comfy=getattr(args, "comfy", False))
         if scene_clips_9x16:
-            print(f"   {len(scene_clips_9x16)} clips 3D animes (MuAPI i2v)")
+            print(f"   {len(scene_clips_9x16)} clips 3D animes (i2v)")
     for label, size in _sizes(args.formats):
         target = VERTICAL if size[1] > size[0] else HORIZONTAL
         output = out_dir / f"final_{label}.mp4"
@@ -337,6 +386,7 @@ def cmd_pipeline(args):
                 args.style,
                 comfy=getattr(args, "comfy", False),
                 comfy_dir=out_dir / f"comfy_{label}",
+                character=character,
             ),
             target,
             output,
@@ -348,6 +398,8 @@ def cmd_pipeline(args):
             huss_on=(args.genre == "in_this_town"),
             scene_videos=scene_clips_9x16 if target == VERTICAL else None,
         )
+        from . import smooth
+        smooth.smooth_all([output])
     print(f"[4/4] Terminé : {out_dir}")
 
 
@@ -381,6 +433,7 @@ def cmd_agents(args):
             "comfy": getattr(args, "comfy", False),
             "bg_video": getattr(args, "bg_video", None),
             "animate": getattr(args, "animate", False),
+            "character": resolve_character(getattr(args, "character", None)),
         },
         out_dir,
     )
@@ -428,7 +481,7 @@ def _upsert_env_lines(updates: dict) -> Path:
     env_path = Path(".env")
     lines = []
     if env_path.exists():
-        lines = [l for l in env_path.read_text(encoding="utf-8").splitlines()]
+        lines = [line for line in env_path.read_text(encoding="utf-8").splitlines()]
     new_keys = set(updates)
     kept = []
     for line in lines:
@@ -563,9 +616,11 @@ def build_parser() -> argparse.ArgumentParser:
     video_p.add_argument("--no-captions", action="store_true")
     video_p.add_argument("--no-sfx", action="store_true", help="Désactiver le design sonore")
     video_p.add_argument("--music", default="auto", help="auto (piste CC0 par défaut) / none / fichier audio")
-    video_p.add_argument("--tts", default="auto", choices=["auto", "edge", "piper", "elevenlabs"], help="moteur de voix : auto (Piper local si dispo) / edge / piper / elevenlabs")
+    video_p.add_argument("--tts", default="auto", choices=["auto", "edge", "piper", "kokoro", "elevenlabs"], help="moteur de voix : auto (Piper/Kokoro locaux si dispo) / edge / piper / kokoro / elevenlabs")
     video_p.add_argument("--comfy", action="store_true", help="générer les images via un serveur ComfyUI local (COMFY_URL) sinon placeholders")
     video_p.add_argument("--animate", action="store_true", help="animer chaque scene en clip 3D via MuAPI i2v (MUAPI_API_KEY requise, sinon avatar procedural)")
+    video_p.add_argument("--character", default=None, help="description fixe du personnage (cohérence visuelle entre scenes), ou CHARACTER dans .env")
+    video_p.add_argument("--genre", default=None, choices=GENRES, help="genre du texte fourni (--file/--text) : active les effets du genre, ex. le souffle « huss » d'In This Town")
     video_p.add_argument("--bg-video", default=None, help="vidéo de fond type gameplay (split-screen brainrot) : boucle, recadrée, assombrie sous la voix et les sous-titres")
     video_p.add_argument("--length", default="court", choices=["court", "1min"], help="durée cible de l'histoire")
     video_p.add_argument("--outdir", default="out")
@@ -583,9 +638,10 @@ def build_parser() -> argparse.ArgumentParser:
     pipe.add_argument("--no-captions", action="store_true")
     pipe.add_argument("--no-sfx", action="store_true", help="Désactiver le design sonore")
     pipe.add_argument("--music", default="auto", help="auto (piste CC0 par défaut) / none / fichier audio")
-    pipe.add_argument("--tts", default="auto", choices=["auto", "edge", "piper", "elevenlabs"], help="moteur de voix : auto (Piper local si dispo) / edge / piper / elevenlabs")
+    pipe.add_argument("--tts", default="auto", choices=["auto", "edge", "piper", "kokoro", "elevenlabs"], help="moteur de voix : auto (Piper/Kokoro locaux si dispo) / edge / piper / kokoro / elevenlabs")
     pipe.add_argument("--comfy", action="store_true", help="générer les images via un serveur ComfyUI local (COMFY_URL) sinon placeholders")
     pipe.add_argument("--animate", action="store_true", help="animer chaque scene en clip 3D via MuAPI i2v (MUAPI_API_KEY requise, sinon avatar procedural)")
+    pipe.add_argument("--character", default=None, help="description fixe du personnage (cohérence visuelle entre scenes), ou CHARACTER dans .env")
     pipe.add_argument("--bg-video", default=None, help="vidéo de fond type gameplay (split-screen brainrot) : boucle, recadrée, assombrie sous la voix et les sous-titres")
     pipe.add_argument("--length", default="court", choices=["court", "1min"], help="durée cible de l'histoire")
     pipe.add_argument("--outdir", default="out")
@@ -603,9 +659,10 @@ def build_parser() -> argparse.ArgumentParser:
     agents_p.add_argument("--no-captions", action="store_true")
     agents_p.add_argument("--no-sfx", action="store_true", help="Désactiver le design sonore")
     agents_p.add_argument("--music", default="auto", help="auto (piste CC0 par défaut) / none / fichier audio")
-    agents_p.add_argument("--tts", default="auto", choices=["auto", "edge", "piper", "elevenlabs"], help="moteur de voix : auto (Piper local si dispo) / edge / piper / elevenlabs")
+    agents_p.add_argument("--tts", default="auto", choices=["auto", "edge", "piper", "kokoro", "elevenlabs"], help="moteur de voix : auto (Piper/Kokoro locaux si dispo) / edge / piper / kokoro / elevenlabs")
     agents_p.add_argument("--comfy", action="store_true", help="générer les images via un serveur ComfyUI local (COMFY_URL) sinon placeholders")
     agents_p.add_argument("--animate", action="store_true", help="animer chaque scene en clip 3D via MuAPI i2v (MUAPI_API_KEY requise, sinon avatar procedural)")
+    agents_p.add_argument("--character", default=None, help="description fixe du personnage (cohérence visuelle entre scenes), ou CHARACTER dans .env")
     agents_p.add_argument("--bg-video", default=None, help="vidéo de fond type gameplay (split-screen brainrot) : boucle, recadrée, assombrie sous la voix et les sous-titres")
     agents_p.add_argument("--length", default="court", choices=["court", "1min"], help="durée cible de l'histoire")
     agents_p.add_argument("--outdir", default="out")

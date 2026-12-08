@@ -10,8 +10,6 @@ from PIL import Image
 from .agents.quality import (
     ControleRendu,
     ControleSynchro,
-    ControleVisuels,
-    ControleVoix,
 )
 
 VERTICAL_SIZE = (1080, 1920)
@@ -33,7 +31,7 @@ def parse_srt(path: Path) -> list:
         lines = [line for line in block.splitlines() if line.strip()]
         if len(lines) < 2:
             continue
-        timing = next((l for l in lines if "-->" in l), None)
+        timing = next((line for line in lines if "-->" in line), None)
         if not timing:
             continue
         left, _, right = timing.partition("-->")

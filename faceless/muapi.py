@@ -15,6 +15,7 @@ Default t2i endpoint: "flux-dev-image" (FLUX.1 Dev, per that catalogue).
 """
 import json
 import os
+import shutil
 import time
 import urllib.request
 from pathlib import Path
@@ -190,7 +191,7 @@ def _extract_url(result: dict) -> str | None:
 def _download(url: str, dest: Path) -> Path:
     dest.parent.mkdir(parents=True, exist_ok=True)
     with urllib.request.urlopen(url, timeout=120) as response, open(dest, "wb") as fh:
-        fh.write(response.read())
+        shutil.copyfileobj(response, fh, length=1 << 20)
     return dest
 
 

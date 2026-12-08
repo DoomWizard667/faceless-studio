@@ -5,7 +5,7 @@ import random
 import re
 from dataclasses import dataclass
 
-from .config import MJ_STYLE_PRESETS, env
+from .config import MJ_STYLE_PRESETS
 from .llm import llm_chat, resolve_llm
 
 GENRES = ["horreur", "revanche", "mystere", "malaise", "in_this_town"]

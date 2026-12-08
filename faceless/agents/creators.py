@@ -74,6 +74,7 @@ class Artiste(Agent):
     def run(self, context: dict) -> AgentResult:
         out_dir = Path(context["out_dir"])
         style = context.get("style", "dark_cinematic")
+        character = context.get("character", "")
         sentences = context["segments"]["sentences"]
         images = {}
         label_map = {"v": "9x16", "h": "16x9"}
@@ -93,22 +94,17 @@ class Artiste(Agent):
             else:
                 from .. import muapi
                 if muapi.available():
-                    from ..config import MJ_STYLE_PRESETS
-
-                    base = MJ_STYLE_PRESETS.get(style, "").split(" -- ")[0]
-                    prompts = [s.strip().strip(".") for _, _, s in sentences]
+                    prompts = _scene_prompts_agent(sentences, style, character)
                     generated = muapi.generate_images(
-                        prompts, out_dir / f"muapi_{label}", target, style_suffix=base
+                        prompts, out_dir / f"muapi_{label}", target, style_suffix=""
                     )
                     if generated:
                         paths = [fit_image(p, target, scene_dir / p.name) for p in generated]
             if not paths and context.get("comfy"):
                 from ..imggen import generate_images
-                from ..config import MJ_STYLE_PRESETS
 
-                base = MJ_STYLE_PRESETS.get(style, "").split(" -- ")[0]
-                prompts = [s.strip().strip(".") for _, _, s in sentences]
-                generated = generate_images(prompts, out_dir / f"comfy_{label}", target, style_suffix=base)
+                prompts = _scene_prompts_agent(sentences, style, character)
+                generated = generate_images(prompts, out_dir / f"comfy_{label}", target, style_suffix="")
                 if generated:
                     paths = [fit_image(p, target, scene_dir / p.name) for p in generated]
             if not paths:
@@ -121,6 +117,16 @@ class Artiste(Agent):
                     )
             images[label] = [str(p) for p in paths]
         return AgentResult(ok=True, artifacts={"images": images}, notes=[f"{len(sentences)} scènes × {len(images)} format(s)"])
+
+
+def _scene_prompts_agent(sentences, style: str, character: str = "") -> list:
+    """Prompts par scene avec style + personnage fixe (miroir de cli._scene_prompts)."""
+    from ..config import MJ_STYLE_PRESETS
+
+    base = MJ_STYLE_PRESETS.get(style, "").split(" -- ")[0]
+    prompts = [s.strip().strip(".") for _, _, s in sentences]
+    suffix = " ".join(part for part in (base, character) if part)
+    return [f"{p} {suffix}".strip() for p in prompts] if suffix else prompts
 
 
 class Monteur(Agent):
@@ -139,7 +145,10 @@ class Monteur(Agent):
             first_label, first_paths = next(iter(context["images"].items()))
             first_size = VERTICAL if first_label == "9x16" else HORIZONTAL
             sentences = context["segments"]["sentences"]
-            scene_videos = _prepare_scene_clips(first_paths, out_dir / "clips_9x16", sentences, first_size, True)
+            scene_videos = _prepare_scene_clips(
+                first_paths, out_dir / "clips_9x16", sentences, first_size, True,
+                character=context.get("character", ""), comfy=context.get("comfy", False),
+            )
         for label, paths in context["images"].items():
             size = VERTICAL if label == "9x16" else HORIZONTAL
             output = out_dir / f"final_{label}.mp4"
