@@ -11,8 +11,6 @@ from __future__ import annotations
 import argparse
 import json
 import math
-import os
-import subprocess
 import sys
 from pathlib import Path
 
@@ -145,7 +143,6 @@ def _camera(bpy, scene, camera_type, frame_start, frame_end):
     bpy.ops.object.camera_add(location=(0, -8.5, 3.1))
     camera = bpy.context.object
     camera.name = "shot_camera"
-    direction = (0, 0.9, -0.17)
     camera.rotation_euler = (math.radians(90), 0, 0)
     # Aim using track quaternion for stable framing.
     from mathutils import Vector
