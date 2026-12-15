@@ -93,14 +93,14 @@ class Artiste(Agent):
                 paths = [fit_image(p, target, scene_dir / p.name) for p in files]
             else:
                 from .. import muapi
-                if muapi.available():
+                if muapi.available() and not context.get("blender"):
                     prompts = _scene_prompts_agent(sentences, style, character)
                     generated = muapi.generate_images(
                         prompts, out_dir / f"muapi_{label}", target, style_suffix=""
                     )
                     if generated:
                         paths = [fit_image(p, target, scene_dir / p.name) for p in generated]
-            if not paths and context.get("comfy"):
+            if not paths and context.get("comfy") and not context.get("blender"):
                 from ..imggen import generate_images
 
                 prompts = _scene_prompts_agent(sentences, style, character)
@@ -148,6 +148,7 @@ class Monteur(Agent):
             scene_videos = _prepare_scene_clips(
                 first_paths, out_dir / "clips_9x16", sentences, first_size, True,
                 character=context.get("character", ""), comfy=context.get("comfy", False),
+                blender=context.get("blender", False),
             )
         for label, paths in context["images"].items():
             size = VERTICAL if label == "9x16" else HORIZONTAL

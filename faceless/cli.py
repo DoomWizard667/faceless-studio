@@ -108,7 +108,7 @@ def _motion_prompt(sentence: str, character: str = "") -> str:
 
 
 def _prepare_scene_clips(image_paths: list, out_dir: Path, sentences, size, animate: bool,
-                         character: str = "", comfy: bool = False) -> list | None:
+                         character: str = "", comfy: bool = False, blender: bool = False) -> list | None:
     """Anime chaque scene en vrai clip video IA (--animate).
     Chaine : MuAPI Kling (payant, credits) -> Agnes AI (GRATUIT, cle gratuite
     sur platform.agnes-ai.com) -> ComfyUI local i2v (GRATUIT, sans cle) ->
@@ -116,6 +116,19 @@ def _prepare_scene_clips(image_paths: list, out_dir: Path, sentences, size, anim
     if not animate:
         return None
     prompts = [e[-1] if isinstance(e, tuple) else e for e in sentences]
+    if blender:
+        try:
+            from .sceneplan import plan_from_sentences
+            from .blender_engine import render_with_blender
+            plan = plan_from_sentences(sentences, character=character or "blocky avatar, blue shirt, dark trousers",
+                                       width=720 if size[1] > size[0] else 1280,
+                                       height=1280 if size[1] > size[0] else 720)
+            clips = render_with_blender(plan, out_dir / "blender", samples=int(os.environ.get("BLENDER_SAMPLES", "8")))
+            print(f"   Blender : {len(clips)} clips 3D procéduraux générés")
+            return clips
+        except Exception as exc:
+            print(f"   Blender indisponible/échec ({exc}) -> animation procédurale de secours, sans API distante")
+            return None
     scenes = [image_paths[i % len(image_paths)] for i in range(len(prompts))]
     motions = [_motion_prompt(pp, character) for pp in prompts]
     from . import muapi
@@ -174,18 +187,18 @@ def _scene_prompts(sentences, style: str, character: str = "") -> list:
 
 def _prepare_images(images_dir: Path, style_dir: Path, sentences, size, style: str,
                     comfy: bool = False, comfy_dir: Path | None = None,
-                    character: str = "") -> list:
+                    character: str = "", local_only: bool = False) -> list:
     custom = sorted(images_dir.glob("*.png")) + sorted(images_dir.glob("*.jpg")) if images_dir.exists() else []
     if custom:
         return [fit_image(p, size, style_dir / p.name) for p in custom]
     prompts = _scene_prompts(sentences, style, character)
     from . import muapi
-    if muapi.available():
+    if muapi.available() and not local_only:
         generated = muapi.generate_images(prompts, style_dir.parent / "muapi_images", size, style_suffix="")
         if generated:
             print(f"   MuAPI : {len(generated)} images generees")
             return [fit_image(p, size, style_dir / p.name) for p in generated]
-    if comfy and comfy_dir is not None:
+    if comfy and comfy_dir is not None and not local_only:
         from .imggen import generate_images
 
         generated = generate_images(prompts, comfy_dir, size, style_suffix="")
@@ -194,7 +207,7 @@ def _prepare_images(images_dir: Path, style_dir: Path, sentences, size, style: s
             return [fit_image(p, size, style_dir / p.name) for p in generated]
         print("   ComfyUI indisponible ou échec → moteur suivant")
     # Pollinations : images IA gratuites sans clé (tier libre 1 image / 45 s par IP)
-    if not comfy:
+    if not comfy and not local_only:
         from . import pollinations
         if pollinations.available():
             generated = pollinations.generate_images(prompts, style_dir.parent / "pollinations_images",
@@ -291,16 +304,16 @@ def cmd_video(args):
     character = resolve_character(getattr(args, "character", None))
     _write_mj_prompts(segments["sentences"], args.style, out_dir, character)
     music_path = _resolve_music(args.music, out_dir.name)
-    animate = getattr(args, "animate", False)
+    animate = getattr(args, "animate", False) or getattr(args, "blender", False)
     scene_clips_9x16 = None
     if animate:
         first_images = _prepare_images(Path(args.images) if args.images else Path("/nonexistent"),
                                        out_dir / "images_9x16", segments["sentences"], VERTICAL, args.style,
                                        comfy=getattr(args, "comfy", False), comfy_dir=out_dir / "comfy_9x16",
-                                       character=character)
+                                       character=character, local_only=getattr(args, "blender", False))
         scene_clips_9x16 = _prepare_scene_clips(first_images, out_dir / "clips_9x16",
                                                 segments["sentences"], VERTICAL, animate,
-                                                character=character, comfy=getattr(args, "comfy", False))
+                                                character=character, comfy=getattr(args, "comfy", False), blender=getattr(args, "blender", False))
         if scene_clips_9x16:
             print(f"   {len(scene_clips_9x16)} clips 3D animes (i2v)")
     for label, size in _sizes(args.formats):
@@ -357,7 +370,7 @@ def cmd_pipeline(args):
     _write_mj_prompts(segments["sentences"], args.style, out_dir, character)
     print("[3/4] Images + rendu...")
     music_path = _resolve_music(args.music, _slug(args.topic))
-    animate = getattr(args, "animate", False)
+    animate = getattr(args, "animate", False) or getattr(args, "blender", False)
     scene_clips_9x16 = None
     if animate:
         first_images = _prepare_images(
@@ -365,10 +378,11 @@ def cmd_pipeline(args):
             out_dir / "images_9x16", segments["sentences"], VERTICAL, args.style,
             comfy=getattr(args, "comfy", False), comfy_dir=out_dir / "comfy_9x16",
             character=character,
+            local_only=getattr(args, "blender", False),
         )
         scene_clips_9x16 = _prepare_scene_clips(first_images, out_dir / "clips_9x16",
                                                 segments["sentences"], VERTICAL, animate,
-                                                character=character, comfy=getattr(args, "comfy", False))
+                                                character=character, comfy=getattr(args, "comfy", False), blender=getattr(args, "blender", False))
         if scene_clips_9x16:
             print(f"   {len(scene_clips_9x16)} clips 3D animes (i2v)")
     for label, size in _sizes(args.formats):
@@ -387,6 +401,7 @@ def cmd_pipeline(args):
                 comfy=getattr(args, "comfy", False),
                 comfy_dir=out_dir / f"comfy_{label}",
                 character=character,
+                local_only=getattr(args, "blender", False),
             ),
             target,
             output,
@@ -432,7 +447,8 @@ def cmd_agents(args):
             "length": getattr(args, "length", "court"),
             "comfy": getattr(args, "comfy", False),
             "bg_video": getattr(args, "bg_video", None),
-            "animate": getattr(args, "animate", False),
+            "animate": getattr(args, "animate", False) or getattr(args, "blender", False),
+            "blender": getattr(args, "blender", False),
             "character": resolve_character(getattr(args, "character", None)),
         },
         out_dir,
@@ -449,6 +465,20 @@ def cmd_qcvideo(args):
 
     code = main_audit(args.dir, frames=args.frames)
     raise SystemExit(code)
+
+
+def cmd_qcvisual(args):
+    from .visual_qc import write_report
+
+    report = write_report(args.dir, samples=args.samples)
+    print(f"Rapport visuel heuristique enregistré : {report}")
+    data = __import__("json").loads(report.read_text(encoding="utf-8"))
+    for video in data["videos"]:
+        print(f"  {Path(video['file']).name}: mouvement={video['motion_proxy_0_1']:.2f}, "
+              f"intervalles statiques={video['static_interval_ratio']:.0%}")
+        for issue in video["issues"]:
+            print(f"    ⚠ {issue}")
+    print("Attention : ces mesures ne jugent pas la cohérence du personnage ni la qualité artistique.")
 
 
 def cmd_muapi(args):
@@ -618,7 +648,8 @@ def build_parser() -> argparse.ArgumentParser:
     video_p.add_argument("--music", default="auto", help="auto (piste CC0 par défaut) / none / fichier audio")
     video_p.add_argument("--tts", default="auto", choices=["auto", "edge", "piper", "kokoro", "elevenlabs"], help="moteur de voix : auto (Piper/Kokoro locaux si dispo) / edge / piper / kokoro / elevenlabs")
     video_p.add_argument("--comfy", action="store_true", help="générer les images via un serveur ComfyUI local (COMFY_URL) sinon placeholders")
-    video_p.add_argument("--animate", action="store_true", help="animer chaque scene en clip 3D via MuAPI i2v (MUAPI_API_KEY requise, sinon avatar procedural)")
+    video_p.add_argument("--animate", action="store_true", help="activer l'animation des scènes")
+    video_p.add_argument("--blender", action="store_true", help="utiliser le moteur 3D procédural Blender (nécessite Blender installé) ; implique --animate")
     video_p.add_argument("--character", default=None, help="description fixe du personnage (cohérence visuelle entre scenes), ou CHARACTER dans .env")
     video_p.add_argument("--genre", default=None, choices=GENRES, help="genre du texte fourni (--file/--text) : active les effets du genre, ex. le souffle « huss » d'In This Town")
     video_p.add_argument("--bg-video", default=None, help="vidéo de fond type gameplay (split-screen brainrot) : boucle, recadrée, assombrie sous la voix et les sous-titres")
@@ -640,7 +671,8 @@ def build_parser() -> argparse.ArgumentParser:
     pipe.add_argument("--music", default="auto", help="auto (piste CC0 par défaut) / none / fichier audio")
     pipe.add_argument("--tts", default="auto", choices=["auto", "edge", "piper", "kokoro", "elevenlabs"], help="moteur de voix : auto (Piper/Kokoro locaux si dispo) / edge / piper / kokoro / elevenlabs")
     pipe.add_argument("--comfy", action="store_true", help="générer les images via un serveur ComfyUI local (COMFY_URL) sinon placeholders")
-    pipe.add_argument("--animate", action="store_true", help="animer chaque scene en clip 3D via MuAPI i2v (MUAPI_API_KEY requise, sinon avatar procedural)")
+    pipe.add_argument("--animate", action="store_true", help="activer l'animation des scènes")
+    pipe.add_argument("--blender", action="store_true", help="utiliser le moteur 3D procédural Blender (nécessite Blender installé) ; implique --animate")
     pipe.add_argument("--character", default=None, help="description fixe du personnage (cohérence visuelle entre scenes), ou CHARACTER dans .env")
     pipe.add_argument("--bg-video", default=None, help="vidéo de fond type gameplay (split-screen brainrot) : boucle, recadrée, assombrie sous la voix et les sous-titres")
     pipe.add_argument("--length", default="court", choices=["court", "1min"], help="durée cible de l'histoire")
@@ -661,7 +693,8 @@ def build_parser() -> argparse.ArgumentParser:
     agents_p.add_argument("--music", default="auto", help="auto (piste CC0 par défaut) / none / fichier audio")
     agents_p.add_argument("--tts", default="auto", choices=["auto", "edge", "piper", "kokoro", "elevenlabs"], help="moteur de voix : auto (Piper/Kokoro locaux si dispo) / edge / piper / kokoro / elevenlabs")
     agents_p.add_argument("--comfy", action="store_true", help="générer les images via un serveur ComfyUI local (COMFY_URL) sinon placeholders")
-    agents_p.add_argument("--animate", action="store_true", help="animer chaque scene en clip 3D via MuAPI i2v (MUAPI_API_KEY requise, sinon avatar procedural)")
+    agents_p.add_argument("--animate", action="store_true", help="activer l'animation des scènes")
+    agents_p.add_argument("--blender", action="store_true", help="utiliser le moteur 3D procédural Blender (nécessite Blender installé) ; implique --animate")
     agents_p.add_argument("--character", default=None, help="description fixe du personnage (cohérence visuelle entre scenes), ou CHARACTER dans .env")
     agents_p.add_argument("--bg-video", default=None, help="vidéo de fond type gameplay (split-screen brainrot) : boucle, recadrée, assombrie sous la voix et les sous-titres")
     agents_p.add_argument("--length", default="court", choices=["court", "1min"], help="durée cible de l'histoire")
@@ -672,6 +705,11 @@ def build_parser() -> argparse.ArgumentParser:
     qc_p.add_argument("--dir", required=True, help="Dossier contenant les MP4 (ex: examples/demo)")
     qc_p.add_argument("--frames", type=int, default=8)
     qc_p.set_defaults(func=cmd_qcvideo)
+
+    visual_qc_p = sub.add_parser("qcvisual", help="Mesurer le mouvement et quelques indicateurs visuels des MP4")
+    visual_qc_p.add_argument("--dir", required=True, help="Dossier contenant les MP4 à auditer")
+    visual_qc_p.add_argument("--samples", type=int, default=12)
+    visual_qc_p.set_defaults(func=cmd_qcvisual)
 
     llm_p = sub.add_parser("llmcheck", help="Tester la connexion au scripteur LLM (FreeLLMAPI, Ollama, Mistral…)")
     llm_p.add_argument("--limit", type=int, default=10, help="Nombre de modèles à afficher")
