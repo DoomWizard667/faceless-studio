@@ -127,7 +127,8 @@ def _prepare_scene_clips(image_paths: list, out_dir: Path, sentences, size, anim
             print(f"   Blender : {len(clips)} clips 3D procéduraux générés")
             return clips
         except Exception as exc:
-            print(f"   Blender indisponible/échec ({exc}) -> moteur vidéo suivant")
+            print(f"   Blender indisponible/échec ({exc}) -> animation procédurale de secours, sans API distante")
+            return None
     scenes = [image_paths[i % len(image_paths)] for i in range(len(prompts))]
     motions = [_motion_prompt(pp, character) for pp in prompts]
     from . import muapi
@@ -186,18 +187,18 @@ def _scene_prompts(sentences, style: str, character: str = "") -> list:
 
 def _prepare_images(images_dir: Path, style_dir: Path, sentences, size, style: str,
                     comfy: bool = False, comfy_dir: Path | None = None,
-                    character: str = "") -> list:
+                    character: str = "", local_only: bool = False) -> list:
     custom = sorted(images_dir.glob("*.png")) + sorted(images_dir.glob("*.jpg")) if images_dir.exists() else []
     if custom:
         return [fit_image(p, size, style_dir / p.name) for p in custom]
     prompts = _scene_prompts(sentences, style, character)
     from . import muapi
-    if muapi.available():
+    if muapi.available() and not local_only:
         generated = muapi.generate_images(prompts, style_dir.parent / "muapi_images", size, style_suffix="")
         if generated:
             print(f"   MuAPI : {len(generated)} images generees")
             return [fit_image(p, size, style_dir / p.name) for p in generated]
-    if comfy and comfy_dir is not None:
+    if comfy and comfy_dir is not None and not local_only:
         from .imggen import generate_images
 
         generated = generate_images(prompts, comfy_dir, size, style_suffix="")
@@ -206,7 +207,7 @@ def _prepare_images(images_dir: Path, style_dir: Path, sentences, size, style: s
             return [fit_image(p, size, style_dir / p.name) for p in generated]
         print("   ComfyUI indisponible ou échec → moteur suivant")
     # Pollinations : images IA gratuites sans clé (tier libre 1 image / 45 s par IP)
-    if not comfy:
+    if not comfy and not local_only:
         from . import pollinations
         if pollinations.available():
             generated = pollinations.generate_images(prompts, style_dir.parent / "pollinations_images",
@@ -303,13 +304,13 @@ def cmd_video(args):
     character = resolve_character(getattr(args, "character", None))
     _write_mj_prompts(segments["sentences"], args.style, out_dir, character)
     music_path = _resolve_music(args.music, out_dir.name)
-    animate = getattr(args, "animate", False) or getattr(args, "blender", False)
+    animate = getattr(args, "animate", False) or getattr(args, "blender", False) or getattr(args, "blender", False)
     scene_clips_9x16 = None
     if animate:
         first_images = _prepare_images(Path(args.images) if args.images else Path("/nonexistent"),
                                        out_dir / "images_9x16", segments["sentences"], VERTICAL, args.style,
                                        comfy=getattr(args, "comfy", False), comfy_dir=out_dir / "comfy_9x16",
-                                       character=character)
+                                       character=character, local_only=getattr(args, "blender", False))
         scene_clips_9x16 = _prepare_scene_clips(first_images, out_dir / "clips_9x16",
                                                 segments["sentences"], VERTICAL, animate,
                                                 character=character, comfy=getattr(args, "comfy", False), blender=getattr(args, "blender", False))
@@ -377,6 +378,7 @@ def cmd_pipeline(args):
             out_dir / "images_9x16", segments["sentences"], VERTICAL, args.style,
             comfy=getattr(args, "comfy", False), comfy_dir=out_dir / "comfy_9x16",
             character=character,
+            local_only=getattr(args, "blender", False),
         )
         scene_clips_9x16 = _prepare_scene_clips(first_images, out_dir / "clips_9x16",
                                                 segments["sentences"], VERTICAL, animate,
@@ -399,6 +401,7 @@ def cmd_pipeline(args):
                 comfy=getattr(args, "comfy", False),
                 comfy_dir=out_dir / f"comfy_{label}",
                 character=character,
+                local_only=getattr(args, "blender", False),
             ),
             target,
             output,
