@@ -92,7 +92,11 @@ class ScenePlan:
     def from_json(cls, source: str | Path) -> "ScenePlan":
         raw = Path(source).read_text(encoding="utf-8") if isinstance(source, Path) else source
         data = json.loads(raw)
-        scenes = [Scene(**item) for item in data.pop("scenes", [])]
+        scene_data = data.pop("scenes", [])
+        scenes = []
+        for item in scene_data:
+            item["position"] = tuple(item.get("position", (0.0, 0.0, 0.0)))
+            scenes.append(Scene(**item))
         plan = cls(scenes=scenes, **data)
         errors = plan.validate()
         if errors:
