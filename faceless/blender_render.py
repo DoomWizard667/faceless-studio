@@ -204,7 +204,6 @@ def render_plan(plan_path: Path, output_dir: Path, samples: int = 8, engine: str
         scene.render.image_settings.color_mode = "RGB"
         scene.render.film_transparent = False
         scene.render.resolution_percentage = 100
-        scene.render.engine = engine
         scene.render.image_settings.color_depth = "8"
         scene.world.color = (0.12, 0.12, 0.12)
         scene.view_settings.view_transform = "Standard"
