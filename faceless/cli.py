@@ -304,7 +304,7 @@ def cmd_video(args):
     character = resolve_character(getattr(args, "character", None))
     _write_mj_prompts(segments["sentences"], args.style, out_dir, character)
     music_path = _resolve_music(args.music, out_dir.name)
-    animate = getattr(args, "animate", False) or getattr(args, "blender", False) or getattr(args, "blender", False)
+    animate = getattr(args, "animate", False) or getattr(args, "blender", False)
     scene_clips_9x16 = None
     if animate:
         first_images = _prepare_images(Path(args.images) if args.images else Path("/nonexistent"),
@@ -370,7 +370,7 @@ def cmd_pipeline(args):
     _write_mj_prompts(segments["sentences"], args.style, out_dir, character)
     print("[3/4] Images + rendu...")
     music_path = _resolve_music(args.music, _slug(args.topic))
-    animate = getattr(args, "animate", False)
+    animate = getattr(args, "animate", False) or getattr(args, "blender", False)
     scene_clips_9x16 = None
     if animate:
         first_images = _prepare_images(
