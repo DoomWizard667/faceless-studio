@@ -61,7 +61,7 @@ def _key(obj, frame, location=None, rotation=None):
         obj.keyframe_insert(data_path="rotation_euler", frame=frame)
 
 
-def _build_avatar(bpy, mats, scene, fps):
+def _build_avatar(bpy, mats, scene, fps, position=(0.0, 0.0, 0.0)):
     parts = []
     parts.append(_cube(bpy, "avatar_torso", (0, 0, 1.15), (0.72, 0.42, 0.8), mats["shirt"]))
     parts.append(_cube(bpy, "avatar_head", (0, 0, 1.85), (0.58, 0.55, 0.58), mats["skin"], 0.06))
@@ -74,11 +74,18 @@ def _build_avatar(bpy, mats, scene, fps):
     parts.append(_cube(bpy, "avatar_eye_r", (0.13, -0.282, 1.93), (0.055, 0.025, 0.07), mats["ink"], 0.005))
     for obj in parts:
         obj["avatar_part"] = True
+    root = bpy.data.objects.new("avatar_root", None)
+    scene.collection.objects.link(root)
+    root.location = position
+    for obj in parts:
+        obj.parent = root
+    parts.append(root)
     return parts
 
 
 def _animate_avatar(parts, action, frame_start, frame_end, fps):
     torso, head, arm_l, arm_r, leg_l, leg_r = parts[:6]
+    root = parts[-1]
     for obj in parts:
         obj.rotation_mode = "XYZ"
     _key(torso, frame_start, location=(0, 0, 1.15))
@@ -86,6 +93,9 @@ def _animate_avatar(parts, action, frame_start, frame_end, fps):
     _key(head, frame_start, location=(0, 0, 1.85))
     _key(head, frame_end, location=(0, 0, 1.85))
     if action in {"walk", "run", "dribble"}:
+        travel = 1.25 if action == "run" else (0.75 if action == "walk" else 0.45)
+        _key(root, frame_start, location=(-travel, 0, 0))
+        _key(root, frame_end, location=(travel, 0, 0))
         cycles = 2 if action == "walk" else 4
         if action == "dribble":
             cycles = 3
@@ -216,7 +226,8 @@ def render_plan(plan_path: Path, output_dir: Path, samples: int = 8, engine: str
         frames = max(2, round(duration * fps))
         scene.frame_end = frames
         _build_environment(bpy, mats, shot.get("environment", "town"), index)
-        avatar = _build_avatar(bpy, mats, scene, fps)
+        position = tuple(shot.get("position", (0.0, 0.0, 0.0)))
+        avatar = _build_avatar(bpy, mats, scene, fps, position=position)
         _animate_avatar(avatar, shot.get("action", "walk"), 1, frames, fps)
         cam = _camera(bpy, scene, shot.get("camera", "medium"), 1, frames)
         # Camera aims at the avatar; animation remains readable in a vertical crop.
