@@ -186,7 +186,11 @@ def render_plan(plan_path: Path, output_dir: Path, samples: int = 8, engine: str
         bpy.ops.object.select_all(action="SELECT")
         bpy.ops.object.delete(use_global=False)
         scene = bpy.context.scene
-        scene.render.engine = engine
+        try:
+            scene.render.engine = engine
+        except (TypeError, ValueError):
+            # Blender 3.x uses BLENDER_EEVEE; Blender 4.x uses EEVEE_NEXT.
+            scene.render.engine = "BLENDER_EEVEE"
         scene.render.resolution_x = width
         scene.render.resolution_y = height
         scene.render.resolution_percentage = 100
