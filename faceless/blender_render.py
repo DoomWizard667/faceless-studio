@@ -83,7 +83,7 @@ def _build_avatar(bpy, mats, scene, fps, position=(0.0, 0.0, 0.0)):
     return parts
 
 
-def _animate_avatar(parts, action, frame_start, frame_end, fps):
+def _animate_avatar(parts, action, frame_start, frame_end, fps, position=(0.0, 0.0, 0.0)):
     torso, head, arm_l, arm_r, leg_l, leg_r = parts[:6]
     root = parts[-1]
     for obj in parts:
@@ -94,8 +94,8 @@ def _animate_avatar(parts, action, frame_start, frame_end, fps):
     _key(head, frame_end, location=(0, 0, 1.85))
     if action in {"walk", "run", "dribble"}:
         travel = 1.25 if action == "run" else (0.75 if action == "walk" else 0.45)
-        _key(root, frame_start, location=(-travel, 0, 0))
-        _key(root, frame_end, location=(travel, 0, 0))
+        _key(root, frame_start, location=(position[0] - travel, position[1], position[2]))
+        _key(root, frame_end, location=(position[0] + travel, position[1], position[2]))
         cycles = 2 if action == "walk" else 4
         if action == "dribble":
             cycles = 3
@@ -228,7 +228,7 @@ def render_plan(plan_path: Path, output_dir: Path, samples: int = 8, engine: str
         _build_environment(bpy, mats, shot.get("environment", "town"), index)
         position = tuple(shot.get("position", (0.0, 0.0, 0.0)))
         avatar = _build_avatar(bpy, mats, scene, fps, position=position)
-        _animate_avatar(avatar, shot.get("action", "walk"), 1, frames, fps)
+        _animate_avatar(avatar, shot.get("action", "walk"), 1, frames, fps, position=position)
         cam = _camera(bpy, scene, shot.get("camera", "medium"), 1, frames)
         # Camera aims at the avatar; animation remains readable in a vertical crop.
         light_data = bpy.data.lights.new(name="key_light", type="AREA")
