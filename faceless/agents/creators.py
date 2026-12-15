@@ -148,6 +148,7 @@ class Monteur(Agent):
             scene_videos = _prepare_scene_clips(
                 first_paths, out_dir / "clips_9x16", sentences, first_size, True,
                 character=context.get("character", ""), comfy=context.get("comfy", False),
+                blender=context.get("blender", False),
             )
         for label, paths in context["images"].items():
             size = VERTICAL if label == "9x16" else HORIZONTAL
