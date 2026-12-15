@@ -303,7 +303,7 @@ def cmd_video(args):
     character = resolve_character(getattr(args, "character", None))
     _write_mj_prompts(segments["sentences"], args.style, out_dir, character)
     music_path = _resolve_music(args.music, out_dir.name)
-    animate = getattr(args, "animate", False)
+    animate = getattr(args, "animate", False) or getattr(args, "blender", False)
     scene_clips_9x16 = None
     if animate:
         first_images = _prepare_images(Path(args.images) if args.images else Path("/nonexistent"),
@@ -462,6 +462,20 @@ def cmd_qcvideo(args):
 
     code = main_audit(args.dir, frames=args.frames)
     raise SystemExit(code)
+
+
+def cmd_qcvisual(args):
+    from .visual_qc import write_report
+
+    report = write_report(args.dir, samples=args.samples)
+    print(f"Rapport visuel heuristique enregistré : {report}")
+    data = __import__("json").loads(report.read_text(encoding="utf-8"))
+    for video in data["videos"]:
+        print(f"  {Path(video['file']).name}: mouvement={video['motion_proxy_0_1']:.2f}, "
+              f"intervalles statiques={video['static_interval_ratio']:.0%}")
+        for issue in video["issues"]:
+            print(f"    ⚠ {issue}")
+    print("Attention : ces mesures ne jugent pas la cohérence du personnage ni la qualité artistique.")
 
 
 def cmd_muapi(args):
@@ -688,6 +702,11 @@ def build_parser() -> argparse.ArgumentParser:
     qc_p.add_argument("--dir", required=True, help="Dossier contenant les MP4 (ex: examples/demo)")
     qc_p.add_argument("--frames", type=int, default=8)
     qc_p.set_defaults(func=cmd_qcvideo)
+
+    visual_qc_p = sub.add_parser("qcvisual", help="Mesurer le mouvement et quelques indicateurs visuels des MP4")
+    visual_qc_p.add_argument("--dir", required=True, help="Dossier contenant les MP4 à auditer")
+    visual_qc_p.add_argument("--samples", type=int, default=12)
+    visual_qc_p.set_defaults(func=cmd_qcvisual)
 
     llm_p = sub.add_parser("llmcheck", help="Tester la connexion au scripteur LLM (FreeLLMAPI, Ollama, Mistral…)")
     llm_p.add_argument("--limit", type=int, default=10, help="Nombre de modèles à afficher")
