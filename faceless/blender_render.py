@@ -169,7 +169,6 @@ def _camera(bpy, scene, camera_type, frame_start, frame_end):
 
 def render_plan(plan_path: Path, output_dir: Path, samples: int = 8, engine: str = "BLENDER_EEVEE_NEXT"):
     import bpy
-    from mathutils import Vector
 
     plan = json.loads(plan_path.read_text(encoding="utf-8"))
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -229,7 +228,7 @@ def render_plan(plan_path: Path, output_dir: Path, samples: int = 8, engine: str
         position = tuple(shot.get("position", (0.0, 0.0, 0.0)))
         avatar = _build_avatar(bpy, mats, scene, fps, position=position)
         _animate_avatar(avatar, shot.get("action", "walk"), 1, frames, fps, position=position)
-        cam = _camera(bpy, scene, shot.get("camera", "medium"), 1, frames)
+        _camera(bpy, scene, shot.get("camera", "medium"), 1, frames)
         # Camera aims at the avatar; animation remains readable in a vertical crop.
         light_data = bpy.data.lights.new(name="key_light", type="AREA")
         light_data.energy = 520
