@@ -1,0 +1,64 @@
+name: Demo vidéo Blender
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  render-demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Installer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Installer Blender et FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender ffmpeg
+          blender --version
+          ffmpeg -version
+
+      - name: Installer Faceless Studio
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+
+      - name: Générer la vidéo de démonstration
+        env:
+          BLENDER_SAMPLES: "4"
+        run: |
+          faceless pipeline \
+            --topic "La porte rouge au milieu de la ville" \
+            --genre horreur \
+            --style blocky_town \
+            --blender \
+            --tts edge \
+            --formats v \
+            --music none
+
+      - name: Vérifier les fichiers générés
+        if: always()
+        run: |
+          echo "Contenu du dossier out :"
+          find out -maxdepth 4 -type f -printf '%p (%s octets)\\n' 2>/dev/null || true
+
+      - name: Publier la vidéo et les journaux
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: faceless-studio-demo
+          path: |
+            out/
+          if-no-files-found: warn
+          retention-days: 7
