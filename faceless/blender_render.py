@@ -201,6 +201,9 @@ def render_plan(plan_path: Path, output_dir: Path, samples: int = 8, engine: str
         scene.render.resolution_y = height
         scene.render.resolution_percentage = 100
         scene.render.fps = fps
+        # Blender 5.0+ separates image and video media types.
+        if hasattr(scene.render.image_settings, "media_type"):
+            scene.render.image_settings.media_type = "VIDEO"
         scene.render.image_settings.file_format = "FFMPEG"
         scene.render.ffmpeg.format = "MPEG4"
         scene.render.ffmpeg.codec = "H264"
@@ -239,6 +242,9 @@ def render_plan(plan_path: Path, output_dir: Path, samples: int = 8, engine: str
         light_obj.location = (-3.5, -4.5, 7)
         light_obj.rotation_euler = (math.radians(25), 0, math.radians(-25))
         scene.camera.data.lens = max(32, scene.camera.data.lens)
+        # Blender 5.0+ separates image and video media types.
+        if hasattr(scene.render.image_settings, "media_type"):
+            scene.render.image_settings.media_type = "VIDEO"
         scene.render.image_settings.file_format = "FFMPEG"
         scene.render.ffmpeg.audio_codec = "NONE"
         scene.render.ffmpeg.format = "MPEG4"
