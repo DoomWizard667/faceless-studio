@@ -124,7 +124,8 @@ def test_realisateur_increments_attempt_and_records_applied_correction():
     first_report = director.history[0]["agent_report"]
     assert first_report["status"] == TaskStatus.NEEDS_REVISION.value
     assert first_report["corrections"][0]["attempt"] == 1
-    assert first_report["corrections"][0]["applied"] is True
+    assert first_report["corrections"][0]["applied"] is False
+    assert context["correction_request"][0]["issues"] == ["first attempt rejected"]
     assert director.history[1]["agent_report"]["status"] == TaskStatus.SUCCEEDED.value
 
 
