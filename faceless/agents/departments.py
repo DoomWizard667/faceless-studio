@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from .base import Agent, AgentResult
-from .contracts import AgentReport, AgentTask, Severity, TaskIssue, TaskStatus
+from .contracts import AgentReport, AgentTask, CorrectionRecord, Severity, TaskIssue, TaskStatus
 
 
 def _json_safe(value: Any) -> Any:
@@ -39,6 +39,8 @@ class DepartmentDirector:
         task_id: str,
         objective: str,
         deliverable: str,
+        attempt: int = 1,
+        max_attempts: int = 1,
     ) -> tuple[AgentResult, AgentReport]:
         if agent.name not in self.specialists:
             raise ValueError(f"{agent.name} is not assigned to {self.name}")
@@ -50,7 +52,8 @@ class DepartmentDirector:
             deliverable=deliverable,
             instructions=[f"Department: {self.name}", f"Specialist role: {agent.role}"],
             acceptance_criteria=["The specialist returns a successful result."],
-            max_attempts=1,
+            attempt=attempt,
+            max_attempts=max_attempts,
             status=TaskStatus.RUNNING,
         )
         try:
@@ -73,11 +76,22 @@ class DepartmentDirector:
             return AgentResult(ok=False, notes=["Échec d'exécution de l'agent spécialiste."]), report
 
         task.status = TaskStatus.SUCCEEDED if result.ok else TaskStatus.NEEDS_REVISION
+        issues = []
+        if not result.ok:
+            issues.append(
+                TaskIssue(
+                    code="AGENT_REPORTED_FAILURE",
+                    message=f"{agent.name} a signalé un échec sans fournir de détail structuré.",
+                    severity=Severity.ERROR,
+                    correction="Inspecter les notes de l'agent et corriger la cause avant une nouvelle tentative.",
+                )
+            )
         report = AgentReport(
             task_id=task.task_id,
             agent=agent.name,
             status=task.status,
             artifacts=_json_safe(result.artifacts),
+            issues=issues,
             notes=[
                 f"Objectif : {task.objective}",
                 f"Livrable : {task.deliverable}",
