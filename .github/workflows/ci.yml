@@ -2,8 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/procedural-director-blender]
   pull_request:
+    branches: [feature/procedural-director-blender]
 
 jobs:
   test:
