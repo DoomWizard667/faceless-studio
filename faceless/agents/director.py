@@ -35,7 +35,7 @@ class Realisateur:
         attempts = retry + 1
         for attempt in range(1, attempts + 1):
             self._log(
-                f"\\n▶ [{department.name} / {stage_name}] {agent.name} — "
+                f"\n▶ [{department.name} / {stage_name}] {agent.name} — "
                 f"{agent.role} (tentative {attempt}/{attempts})"
             )
             result, agent_report = department.execute(
@@ -103,7 +103,7 @@ class Realisateur:
             if result.notes:
                 self._log("  … reprise demandée par le contrôle qualité")
 
-        self._log(f"\\n✖ [{stage_name}] échec après {attempts} tentatives")
+        self._log(f"\n✖ [{stage_name}] échec après {attempts} tentatives")
         return False
 
     def produce(self, config: dict, out_dir: Path) -> bool:
@@ -125,7 +125,7 @@ class Realisateur:
         story = context["story"]
         (out_dir / "story.txt").write_text(story.text, encoding="utf-8")
         (out_dir / "story.json").write_text(story.to_json(), encoding="utf-8")
-        self._log(f"\\n📝 Histoire retenue :\\n   « {story.hook} »")
+        self._log(f"\n📝 Histoire retenue :\n   « {story.hook} »")
 
         ok = self._stage(
             "Voix off", VoixOff(), self.audiovisual_director,
@@ -178,4 +178,4 @@ class Realisateur:
         (out_dir / "qc_report.json").write_text(
             json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
         )
-        self._log(f"\\n📋 Rapport qualité → {out_dir / 'qc_report.json'}")
+        self._log(f"\n📋 Rapport qualité → {out_dir / 'qc_report.json'}")
