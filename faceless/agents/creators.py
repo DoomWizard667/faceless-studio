@@ -6,7 +6,7 @@ from pathlib import Path
 from ..config import VERTICAL, HORIZONTAL
 from ..images import fit_image, render_placeholder
 from ..render import render_video
-from ..stories import generate_story
+from ..stories import Story, generate_story
 from ..tts import synthesize
 from .base import Agent, AgentResult
 
@@ -16,20 +16,57 @@ class Scripteur(Agent):
     role = "écrit l'histoire (hook, tension, chute)"
 
     def run(self, context: dict) -> AgentResult:
-        seed = context.get("attempt", 0) + (context.get("seed") or 0)
+        feedback = context.get("revision_feedback") or []
+        feedback_text = " ".join(
+            issue for item in feedback for issue in item.get("issues", [])
+        ).lower()
+        # A retry creates a new candidate and adapts length to the QA finding.
+        seed_offset = sum(ord(char) for char in feedback_text)
+        seed = context.get("attempt", 0) + (context.get("seed") or 0) + seed_offset
+        length = context.get("length", "court")
+        if "trop court" in feedback_text or "viser ≥" in feedback_text:
+            length = "1min"
+        elif "histoire longue" in feedback_text or "viser ≤" in feedback_text:
+            length = "court"
         story = generate_story(
             context["topic"],
             genre=context.get("genre", "horreur"),
             use_llm=context.get("use_llm", False),
             seed=seed,
-            length=context.get("length", "court"),
+            length=length,
         )
+        revised_sentences = list(story.sentences)
+        if "hook" in feedback_text and "viser ≤ 16" in feedback_text and revised_sentences:
+            hook_words = re.findall(r"\S+", revised_sentences[0])
+            if len(hook_words) > 16:
+                revised_sentences[0] = " ".join(hook_words[:16]).rstrip(" ,;:") + "."
+        if "hook sans ponctuation finale" in feedback_text and revised_sentences:
+            hook = revised_sentences[0].rstrip()
+            if hook and not hook.endswith((".", "!", "?", "…")):
+                revised_sentences[0] = hook + "."
+        replacements = {
+            "un jour sombre et orageux": "ce soir-là, le ciel grondait",
+            "il était une fois": "tout a commencé",
+            "je ne pouvais pas croire mes yeux": "la scène m'a laissé sans voix",
+            "la réalité m'a frappé de plein fouet": "j'ai compris trop tard ce qui se passait",
+        }
+        for phrase, replacement in replacements.items():
+            if phrase in feedback_text:
+                revised_sentences = [
+                    re.sub(re.escape(phrase), replacement, sentence, flags=re.IGNORECASE)
+                    for sentence in revised_sentences
+                ]
+        if revised_sentences != story.sentences:
+            story = Story(
+                topic=story.topic, genre=story.genre, title=story.title,
+                sentences=revised_sentences,
+            )
         words = len(re.findall(r"\S+", story.text))
         sentences = [s.strip() for s in re.split(r"(?<=[.!?…])\s+", story.text) if s.strip()]
         return AgentResult(
             ok=True,
             artifacts={"story": story, "text": story.text, "word_count": words, "sentences": sentences},
-            notes=[f"{len(sentences)} phrases, {words} mots"],
+            notes=[f"{len(sentences)} phrases, {words} mots", *([f"Révision appliquée : nouvelle variante, longueur « {length} »"] if feedback else [])],
         )
 
 
@@ -41,7 +78,10 @@ class VoixOff(Agent):
         out_dir = Path(context["out_dir"])
         voice_path = Path(context.get("voice_path") or out_dir / "voice.mp3")
         text = context["text"]
-        if voice_path.exists() and not context.get("force_tts"):
+        feedback = context.get("revision_feedback") or []
+        # Do not reuse rejected audio after a QA revision request.
+        force_tts = context.get("force_tts") or bool(feedback)
+        if voice_path.exists() and not force_tts:
             from moviepy import AudioFileClip
 
             with AudioFileClip(str(voice_path)) as clip:
@@ -63,7 +103,7 @@ class VoixOff(Agent):
                 "segments": segments,
                 "audio_duration": audio_duration,
             },
-            notes=[note],
+            notes=[note, *([f"Révision audio relancée après {sum(len(item.get('issues', [])) for item in feedback)} retour(s) QA"] if feedback else [])],
         )
 
 
@@ -116,7 +156,39 @@ class Artiste(Agent):
                         )
                     )
             images[label] = [str(p) for p in paths]
-        return AgentResult(ok=True, artifacts={"images": images}, notes=[f"{len(sentences)} scènes × {len(images)} format(s)"])
+
+        feedback = context.get("revision_feedback") or []
+        visual_issues = [
+            issue.lower()
+            for item in feedback
+            if item.get("quality_agent") == "QualitéVisuels"
+            for issue in item.get("issues", [])
+        ]
+        revision_notes = []
+        if visual_issues:
+            # Apply a deterministic image-level correction instead of merely
+            # regenerating the same prompts on every visual-QA retry.
+            from PIL import Image, ImageEnhance, ImageOps
+
+            corrected = 0
+            for paths in images.values():
+                for raw_path in paths:
+                    path = Path(raw_path)
+                    with Image.open(path) as source:
+                        image = ImageOps.autocontrast(source.convert("RGB"), cutoff=1)
+                        if any("plate" in issue or "contraste" in issue for issue in visual_issues):
+                            image = ImageEnhance.Contrast(image).enhance(1.35)
+                        image.save(path)
+                        corrected += 1
+            revision_notes.append(
+                f"Correction visuelle appliquée : contraste/luminosité ajustés sur {corrected} image(s)"
+            )
+
+        return AgentResult(
+            ok=True,
+            artifacts={"images": images},
+            notes=[f"{len(sentences)} scènes × {len(images)} format(s)", *revision_notes],
+        )
 
 
 def _scene_prompts_agent(sentences, style: str, character: str = "") -> list:
@@ -139,6 +211,26 @@ class Monteur(Agent):
         genre = context.get("genre", "horreur")
         outputs = {}
         scene_videos = None
+        feedback = context.get("revision_feedback") or []
+        sync_issues = [
+            issue.lower()
+            for item in feedback
+            if item.get("quality_agent") == "QualitéSynchro"
+            for issue in item.get("issues", [])
+        ]
+        if sync_issues:
+            from ..tts import _build_segments, _estimate_words
+
+            words = context["segments"].get("caption_words") or []
+            if any(
+                marker in " ".join(sync_issues)
+                for marker in ("timings non monotones", "scènes non monotones")
+            ):
+                words = sorted(words, key=lambda word: (word[0], word[1]))
+            if not words or any("désalignement sous-titres/texte" in issue for issue in sync_issues):
+                duration = float(context.get("audio_duration") or 0.0)
+                words = _estimate_words(duration, context["text"])
+            context["segments"] = _build_segments(context["text"], words)
         if context.get("animate"):
             from ..cli import _prepare_scene_clips  # partage la meme logique
 
@@ -168,4 +260,16 @@ class Monteur(Agent):
                 scene_videos=scene_videos if label == "9x16" else None,
             )
             outputs[label] = str(output)
-        return AgentResult(ok=True, artifacts={"outputs": outputs}, notes=[", ".join(f"{k} → {v}" for k, v in outputs.items())])
+        revision_notes = []
+        if sync_issues:
+            revision_notes.append("Correction de synchronisation appliquée avant le nouveau rendu")
+        if any(
+            item.get("quality_agent") == "QualitéRendu"
+            for item in feedback
+        ):
+            revision_notes.append("Rendu relancé après retour du contrôle qualité vidéo")
+        return AgentResult(
+            ok=True,
+            artifacts={"outputs": outputs},
+            notes=[", ".join(f"{k} → {v}" for k, v in outputs.items()), *revision_notes],
+        )
