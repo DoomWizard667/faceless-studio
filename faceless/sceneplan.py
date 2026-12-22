@@ -131,6 +131,8 @@ def _match(text: str, rules: tuple[tuple[str, str], ...], default: str) -> str:
 
 
 def _action_for(text: str, index: int) -> str:
+    if re.search(r"porte|entrée|entree|serrure|clé|cle", text.lower()):
+        return "react"
     return _match(text, ACTION_RULES, "walk" if index % 2 == 0 else "talk")
 
 
@@ -150,7 +152,11 @@ def _emotion_for(text: str) -> str:
 
 def _camera_for(text: str, index: int, action: str) -> str:
     lowered = text.lower()
-    if re.search(r"visage|yeux|regard|main|cle|clé|detail|détail|serrure", lowered):
+    # Story-critical objects need an establishing shot, not a close-up that
+    # crops the prop out of the vertical frame.
+    if re.search(r"porte|entrée|entree|serrure", lowered):
+        return "wide"
+    if re.search(r"visage|yeux|regard|main|cle|clé|detail|détail", lowered):
         return "close"
     if action == "run":
         return "tracking"
