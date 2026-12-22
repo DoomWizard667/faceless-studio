@@ -566,29 +566,33 @@ def render_video(
     if style in STICKER_STYLES and not bg_video:
         rng_stickers = random.Random(f"stickers-{out_path}")
         layers += _sticker_clips(sentences, size, caption_dir, accent, rng_stickers)
-        # avatar "moi" anime dans chaque scene (sauf gros plan visage) — codes viraux
-        rng_actors = random.Random(f"actors-{out_path}")
-        palette_style = PALETTES.get(style, PALETTES["dark_cinematic"])
-        for i, (start, end, text) in enumerate(sentences):
-            if pick_blocky_motif(text, i + 1, rng_actors) == "blocky_face":
-                continue
-            scene_start = max(start, 0.0)
-            scene_end = starts[i + 1] if i + 1 < len(sentences) else total
-            dur = max(scene_end - scene_start, 0.6)
-            # passant en arriere-plan (plus petit, plus haut, plus lent, assombri)
-            if i % 2 == 0:
-                seed_crowd = random.Random(f"crowd-{out_path}-{i}").randint(0, 2**31)
+        # Les avatars 2D historiques ne doivent jamais être superposés
+        # aux rendus 3D Blender : cela créait des personnages flottants
+        # sans interaction avec le décor. Ils restent disponibles uniquement
+        # pour le pipeline 2D de secours.
+        if not scene_videos:
+            rng_actors = random.Random(f"actors-{out_path}")
+            palette_style = PALETTES.get(style, PALETTES["dark_cinematic"])
+            for i, (start, end, text) in enumerate(sentences):
+                if pick_blocky_motif(text, i + 1, rng_actors) == "blocky_face":
+                    continue
+                scene_start = max(start, 0.0)
+                scene_end = starts[i + 1] if i + 1 < len(sentences) else total
+                dur = max(scene_end - scene_start, 0.6)
+                # passant en arriere-plan (plus petit, plus haut, plus lent, assombri)
+                if i % 2 == 0:
+                    seed_crowd = random.Random(f"crowd-{out_path}-{i}").randint(0, 2**31)
+                    layers.append(
+                        _actor_clip(text, i + 1, dur, size, palette_style,
+                                    seed_crowd, scene_start, h_ratio=0.20,
+                                    speed_scale=0.55, floor_ratio=0.66, dim=0.55,
+                                    force_action="walk")
+                    )
+                seed_actors = random.Random(f"avatar-{out_path}-{i}").randint(0, 2**31)
                 layers.append(
-                    _actor_clip(text, i + 1, dur, size, palette_style,
-                                seed_crowd, scene_start, h_ratio=0.20,
-                                speed_scale=0.55, floor_ratio=0.66, dim=0.55,
-                                force_action="walk")
+                    _actor_clip(text, i, dur, size, palette_style,
+                                seed_actors, scene_start)
                 )
-            seed_actors = random.Random(f"avatar-{out_path}-{i}").randint(0, 2**31)
-            layers.append(
-                _actor_clip(text, i, dur, size, palette_style,
-                            seed_actors, scene_start)
-            )
 
     if captions_on:
         words = segments.get("caption_words")
