@@ -34,6 +34,7 @@ class Realisateur:
         retry: int = 1,
     ) -> bool:
         attempts = retry + 1
+        context["correction_request"] = []
         for attempt in range(1, attempts + 1):
             self._log(
                 f"\n▶ [{department.name} / {stage_name}] {agent.name} — "
@@ -114,6 +115,16 @@ class Realisateur:
                             applied=False,
                         )
                     )
+            if not all_ok:
+                context["correction_request"] = [
+                    {
+                        "quality_agent": qa.name,
+                        "issues": list(qa_result.issues),
+                        "attempt": attempt,
+                    }
+                    for qa, qa_result in zip(qas, qa_results)
+                    if not qa_result.ok
+                ]
             self.history.append(
                 {
                     "stage": stage_name,
@@ -135,12 +146,6 @@ class Realisateur:
                 }
             )
             if all_ok:
-                for previous in self.history[:-1]:
-                    if previous.get("stage") != stage_name:
-                        continue
-                    previous_report = previous.get("agent_report", {})
-                    for correction in previous_report.get("corrections", []):
-                        correction["applied"] = True
                 return True
             if result.notes:
                 self._log("  … reprise demandée par le contrôle qualité")
