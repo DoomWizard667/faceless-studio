@@ -164,7 +164,7 @@ class Artiste(Agent):
         if visual_issues:
             # Apply a deterministic image-level correction instead of merely
             # regenerating the same prompts on every visual-QA retry.
-            from PIL import ImageEnhance, ImageOps
+            from PIL import Image, ImageEnhance, ImageOps
 
             corrected = 0
             for paths in images.values():
