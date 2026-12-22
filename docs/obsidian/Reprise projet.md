@@ -1,6 +1,8 @@
 # Reprise projet — Faceless Studio
 
 > Document unique de contexte pour une IA qui reprend le projet.
+> Dépôt GitHub : [DoomWizard667/faceless-studio](https://github.com/DoomWizard667/faceless-studio)
+> Base mergée de référence : `aab7024`.
 > Sources : code du dépôt au commit `6497c08`, README et PDF `info-projet.pdf` fourni par l'utilisateur.
 > Les sections « actuel » décrivent le code ; les sections « cible » décrivent un souhait, pas une implémentation.
 
