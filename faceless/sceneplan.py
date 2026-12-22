@@ -1,7 +1,7 @@
 """Structured scene plans for deterministic, reproducible video direction.
 
-The plan is deliberately renderer-agnostic: Blender, image-to-video providers and
-the existing 2.5D renderer can consume the same scene descriptions.
+Scene direction is derived from narration with deterministic fallbacks, so a
+story produces varied but repeatable shots without requiring a paid model.
 """
 from __future__ import annotations
 
@@ -14,12 +14,30 @@ from typing import Any
 PLAN_VERSION = 1
 ACTIONS = {"idle", "walk", "run", "talk", "dribble", "jump", "react"}
 CAMERAS = {"wide", "medium", "close", "tracking", "low_angle"}
-ENVIRONMENTS = {"town", "street", "room", "park", "studio"}
+ENVIRONMENTS = {"town", "street", "room", "park"}
 ACTION_RULES = (
     (r"cour|fuit|sprint|course|rapide|vite", "run"),
     (r"ballon|dribble|basket", "dribble"),
     (r"saute|bondit|saut", "jump"),
-    (r"crie|parle|dit|demande|repond|répond|explique", "talk"),
+    (r"crie|parle|dit|demande|repond|répond|explique|murmure", "talk"),
+    (r"surpris|effray|terrif|aperçoit|decouvre|découvre|voit soudain", "react"),
+)
+ENVIRONMENT_RULES = (
+    (r"chambre|maison|salon|cuisine|porte|entrée|interieur|intérieur|couloir", "room"),
+    (r"foret|forêt|bois|arbre|parc|jardin|herbe", "park"),
+    (r"route|rue|trottoir|voiture|carrefour|avenue|parking", "street"),
+    (r"ville|village|quartier|immeuble|boutique|magasin", "town"),
+)
+TIME_RULES = (
+    (r"nuit|minuit|soir|sombre|obscur|noir|3h|03h", "night"),
+    (r"matin|aube|lever du soleil|soleil se leve|soleil se lève", "sunrise"),
+    (r"coucher|crépuscule|crepuscule|fin de journée", "sunset"),
+)
+EMOTION_RULES = (
+    (r"peur|effray|terrif|angoiss|panique|menace|monstre", "fear"),
+    (r"surpris|stupefait|stupéfait|incroyable|soudain|choc", "surprise"),
+    (r"triste|pleure|solitude|désesp|desesp", "sad"),
+    (r"heureux|sourit|joie|rire|amus", "happy"),
 )
 
 
@@ -104,12 +122,55 @@ class ScenePlan:
         return plan
 
 
-def _action_for(text: str, index: int) -> str:
+def _match(text: str, rules: tuple[tuple[str, str], ...], default: str) -> str:
     lowered = text.lower()
-    for pattern, action in ACTION_RULES:
+    for pattern, value in rules:
         if re.search(pattern, lowered):
-            return action
-    return "walk" if index % 2 == 0 else "talk"
+            return value
+    return default
+
+
+def _action_for(text: str, index: int) -> str:
+    return _match(text, ACTION_RULES, "walk" if index % 2 == 0 else "talk")
+
+
+def _environment_for(text: str, index: int) -> str:
+    # Prefer explicit story evidence. Only use a rotating fallback when a
+    # sentence gives no location at all; this prevents every shot being a town.
+    return _match(text, ENVIRONMENT_RULES, ("town", "street", "room", "park")[index % 4])
+
+
+def _time_for(text: str, index: int) -> str:
+    return _match(text, TIME_RULES, ("day", "sunset", "night", "sunrise")[index % 4])
+
+
+def _emotion_for(text: str) -> str:
+    return _match(text, EMOTION_RULES, "neutral")
+
+
+def _camera_for(text: str, index: int, action: str) -> str:
+    lowered = text.lower()
+    if re.search(r"visage|yeux|regard|main|cle|clé|detail|détail|serrure", lowered):
+        return "close"
+    if action == "run":
+        return "tracking"
+    if re.search(r"immense|ville|foret|forêt|paysage|loin|horizon", lowered):
+        return "wide"
+    return ("wide", "medium", "close", "low_angle")[index % 4]
+
+
+def _palette_for(time_of_day: str, emotion: str) -> str:
+    if emotion == "fear" or time_of_day == "night":
+        return "midnight_blue"
+    if emotion == "surprise":
+        return "high_contrast"
+    if emotion == "sad":
+        return "muted_cool"
+    if time_of_day == "sunset":
+        return "warm_dusk"
+    if time_of_day == "sunrise":
+        return "soft_dawn"
+    return "bright_saturated"
 
 
 def plan_from_sentences(
@@ -121,21 +182,30 @@ def plan_from_sentences(
     height: int = 1280,
     fps: int = 24,
 ) -> ScenePlan:
-    """Convert existing sentence timings into a stable, renderer-neutral shot plan."""
+    """Convert sentence timings into a varied, deterministic shot plan."""
     scenes = []
-    for index, (start, end, narration) in enumerate(sentences, start=1):
+    for index, (start, end, narration) in enumerate(sentences):
         text = str(narration).strip()
+        action = _action_for(text, index)
+        environment = _environment_for(text, index)
+        time_of_day = _time_for(text, index)
+        emotion = _emotion_for(text)
+        camera = _camera_for(text, index, action)
         scenes.append(
             Scene(
-                id=index,
+                id=index + 1,
                 start=float(start),
                 end=float(end),
                 narration=text,
-                action=_action_for(text, index - 1),
-                camera=("wide", "medium", "close")[((index - 1) // 2) % 3],
-                camera_motion="tracking" if _action_for(text, index - 1) in {"run", "dribble"} else "slow_push",
+                environment=environment,
+                time_of_day=time_of_day,
+                action=action,
+                emotion=emotion,
+                camera=camera,
+                camera_motion="tracking" if action in {"run", "dribble"} else ("slow_push" if camera in {"close", "medium"} else "dolly"),
                 character=character,
                 event=text,
+                palette=_palette_for(time_of_day, emotion),
             )
         )
     plan = ScenePlan(width=width, height=height, fps=fps, scenes=scenes, style=style)
