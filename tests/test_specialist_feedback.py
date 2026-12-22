@@ -100,3 +100,60 @@ def test_scripteur_shortens_hook_when_qa_requests_it(monkeypatch):
     })
 
     assert len(result.artifacts["story"].hook.split()) <= 16
+
+
+
+def test_scripteur_adds_punctuation_when_hook_qa_requests_it(monkeypatch):
+    from faceless.agents.creators import Scripteur
+    from faceless.stories import Story
+
+    monkeypatch.setattr(
+        "faceless.agents.creators.generate_story",
+        lambda *args, **kwargs: Story(
+            topic="test", genre="horreur", title="test",
+            sentences=["La porte s'est ouverte sans bruit", "Une deuxième phrase."],
+        ),
+    )
+    result = Scripteur().run({
+        "topic": "test",
+        "revision_feedback": [{
+            "quality_agent": "QualitéHistoire",
+            "issues": ["hook sans ponctuation finale"],
+            "attempt": 2,
+        }],
+    })
+
+    assert result.artifacts["story"].hook.endswith(".")
+
+
+def test_monteur_rebuilds_non_monotonic_scene_timings(tmp_path, monkeypatch):
+    captured = {}
+
+    def fake_render_video(voice_path, segments, image_paths, size, out_path, **kwargs):
+        captured["segments"] = segments
+        return Path(out_path)
+
+    monkeypatch.setattr("faceless.agents.creators.render_video", fake_render_video)
+    context = {
+        "out_dir": str(tmp_path),
+        "voice_path": str(tmp_path / "voice.mp3"),
+        "text": "Bonjour. Salut.",
+        "audio_duration": 1.0,
+        "segments": {
+            "sentences": [(0.7, 0.9, "Salut."), (0.0, 0.2, "Bonjour.")],
+            "caption_words": [(0.0, 0.2, "Bonjour"), (0.2, 0.4, "Salut")],
+            "captions": [],
+        },
+        "images": {"9x16": ["scene.png"]},
+        "revision_feedback": [{
+            "quality_agent": "QualitéSynchro",
+            "issues": ["scènes non monotones"],
+            "attempt": 1,
+        }],
+    }
+
+    result = Monteur().run(context)
+    starts = [sentence[0] for sentence in captured["segments"]["sentences"]]
+
+    assert starts == sorted(starts)
+    assert any("Correction de synchronisation" in note for note in result.notes)
