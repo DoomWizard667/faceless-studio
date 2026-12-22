@@ -50,11 +50,36 @@ jobs:
             --formats v \
             --music none
 
-      - name: Publier le résultat
+      - name: Contrôle qualité automatique
+        if: always()
+        run: |
+          TARGET="out/la-porte-rouge-au-milieu-de"
+          QC_FAILED=0
+
+          if [ ! -d "$TARGET" ]; then
+            echo "::error::Dossier de rendu introuvable : $TARGET"
+            exit 1
+          fi
+
+          echo "=== Contrôle vidéo (résolution, FPS, audio, SRT et frames) ==="
+          faceless qcvideo --dir "$TARGET" --frames 12 || QC_FAILED=1
+
+          echo "=== Contrôle visuel heuristique (mouvement, frames statiques, luminosité) ==="
+          faceless qcvisual --dir "$TARGET" --samples 16 || QC_FAILED=1
+
+          if [ "$QC_FAILED" -ne 0 ]; then
+            echo "::error::Le contrôle qualité a signalé des problèmes. Le rendu et les rapports seront tout de même publiés pour inspection."
+            exit 1
+          fi
+
+          echo "Contrôles automatiques terminés sans anomalie bloquante."
+
+      - name: Publier la vidéo et les rapports qualité
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: faceless-studio-demo
-          path: out/
+          path: |
+            out/
           if-no-files-found: warn
           retention-days: 7
