@@ -50,6 +50,8 @@ def test_scene_plan_derives_story_environment_time_and_emotion():
     assert first.time_of_day == "night"
     assert first.emotion == "fear"
     assert first.palette == "midnight_blue"
+    assert first.action == "react"
+    assert first.camera == "wide"
     assert second.environment == "street"
     assert second.action == "run"
     assert second.camera == "tracking"
