@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from .base import Agent, AgentResult
-from .contracts import AgentReport, AgentTask, CorrectionRecord, Severity, TaskIssue, TaskStatus
+from .contracts import AgentReport, AgentTask, Severity, TaskIssue, TaskStatus
 
 
 def _json_safe(value: Any) -> Any:
