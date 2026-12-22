@@ -341,3 +341,26 @@ et à grande échelle, c'est aujourd'hui la meilleure option sans rien payer.
 - Voix Edge-TTS : usage personnel OK, vérifiez les conditions pour un usage commercial massif
 - Contenu 100 % IA sans retouche : ajoutez toujours une relecture et une retouche personnelle
 - Les plateformes exigent de déclarer le contenu généré (synthetic media) lors de la publication
+
+
+## Moteur 3D procédural Blender (optionnel)
+
+Le pipeline conserve ses moteurs actuels. Pour générer des scènes 3D animées sans dépendre d'un service vidéo payant, installez Blender séparément et rendez-le accessible dans le PATH (commande `blender --version`). Blender fonctionne sur CPU, mais le rendu peut être lent sur une machine avec 8 Go de RAM et un GPU Intel intégré : commencez par des vidéos courtes, 720×1280 et 8 échantillons.
+
+```bash
+# Pipeline complet : histoire, voix, scènes 3D Blender, sous-titres et MP4
+faceless pipeline --topic "Une journée dans une ville étrange" --genre in_this_town \
+  --style blocky_town --blender --formats v --music none
+
+# Même moteur sur un texte déjà écrit
+faceless video --file histoire.txt --style roblox_cartoon --blender --formats v
+
+# Contrôle heuristique du mouvement sur les vidéos rendues
+faceless qcvisual --dir out/mon-histoire --samples 12
+```
+
+`--blender` active automatiquement l'animation. Il produit un plan structuré `scene_plan.json`, un clip MP4 par scène et un journal `blender.log`. Le moteur principal de montage continue d'ajouter la voix, les sous-titres, les effets et la musique. Si Blender échoue, le pipeline affiche l'erreur puis reprend les moteurs d'animation existants.
+
+Le format de plan est documenté dans `faceless/sceneplan.py`. Le moteur Blender est dans `faceless/blender_render.py` et son lanceur dans `faceless/blender_engine.py`. Blender n'est pas une dépendance Python du projet.
+
+**Limite actuelle :** le moteur construit des décors low-poly et un avatar cubique avec un petit ensemble d'actions procédurales. Il ne fait pas encore de lip-sync, ne reconstruit pas automatiquement des animations complexes depuis la narration et ne garantit pas une ressemblance exacte avec les références vidéo. Le score `qcvisual` est une mesure de changement entre images, pas un jugement artistique ni une validation de la cohérence du personnage.
