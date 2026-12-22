@@ -55,32 +55,19 @@ jobs:
           set -euo pipefail
           clips_dir="$(find out -type d -path '*/clips_9x16/blender' -print -quit)"
           test -n "$clips_dir" || { echo "ERREUR: dossier de rendu Blender absent"; exit 1; }
+          shopt -s nullglob
           clips=("$clips_dir"/clip_*.mp4)
-          test -e "${clips[0]}" || { echo "ERREUR: aucun clip Blender généré"; exit 1; }
+          test "${#clips[@]}" -gt 0 || { echo "ERREUR: aucun clip Blender généré"; exit 1; }
           for clip in "${clips[@]}"; do
             size="$(stat -c%s "$clip")"
             if [ "$size" -lt 10000 ]; then
               echo "ERREUR: clip Blender invalide ($clip, $size octets)"
               exit 1
             fi
-            ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 "$clip" | grep -q '^video        if: always()
-        run: |
-          echo "Contenu du dossier out :"
-          find out -maxdepth 4 -type f -printf '%p (%s octets)\\n' 2>/dev/null || true
-
-      - name: Publier la vidéo et les journaux
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: faceless-studio-demo
-          path: |
-            out/
-          if-no-files-found: warn
-          retention-days: 7
- || {
+            if ! ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 "$clip" | grep -q '^video$'; then
               echo "ERREUR: aucune piste vidéo valide dans $clip"
               exit 1
-            }
+            fi
           done
           echo "Blender a produit ${#clips[@]} clip(s) vidéo valides."
 
@@ -88,7 +75,7 @@ jobs:
         if: always()
         run: |
           echo "Contenu du dossier out :"
-          find out -maxdepth 4 -type f -printf '%p (%s octets)\\n' 2>/dev/null || true
+          find out -maxdepth 5 -type f -printf '%p (%s octets)\\n' 2>/dev/null || true
 
       - name: Publier la vidéo et les journaux
         if: always()
