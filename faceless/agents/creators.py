@@ -130,7 +130,39 @@ class Artiste(Agent):
                         )
                     )
             images[label] = [str(p) for p in paths]
-        return AgentResult(ok=True, artifacts={"images": images}, notes=[f"{len(sentences)} scènes × {len(images)} format(s)"])
+
+        feedback = context.get("revision_feedback") or []
+        visual_issues = [
+            issue.lower()
+            for item in feedback
+            if item.get("quality_agent") == "QualitéVisuels"
+            for issue in item.get("issues", [])
+        ]
+        revision_notes = []
+        if visual_issues:
+            # Apply a deterministic image-level correction instead of merely
+            # regenerating the same prompts on every visual-QA retry.
+            from PIL import ImageEnhance, ImageOps
+
+            corrected = 0
+            for paths in images.values():
+                for raw_path in paths:
+                    path = Path(raw_path)
+                    with Image.open(path) as source:
+                        image = ImageOps.autocontrast(source.convert("RGB"), cutoff=1)
+                        if any("plate" in issue or "contraste" in issue for issue in visual_issues):
+                            image = ImageEnhance.Contrast(image).enhance(1.35)
+                        image.save(path)
+                        corrected += 1
+            revision_notes.append(
+                f"Correction visuelle appliquée : contraste/luminosité ajustés sur {corrected} image(s)"
+            )
+
+        return AgentResult(
+            ok=True,
+            artifacts={"images": images},
+            notes=[f"{len(sentences)} scènes × {len(images)} format(s)", *revision_notes],
+        )
 
 
 def _scene_prompts_agent(sentences, style: str, character: str = "") -> list:
@@ -153,6 +185,23 @@ class Monteur(Agent):
         genre = context.get("genre", "horreur")
         outputs = {}
         scene_videos = None
+        feedback = context.get("revision_feedback") or []
+        sync_issues = [
+            issue.lower()
+            for item in feedback
+            if item.get("quality_agent") == "QualitéSynchro"
+            for issue in item.get("issues", [])
+        ]
+        if sync_issues:
+            from ..tts import _build_segments, _estimate_words
+
+            words = context["segments"].get("caption_words") or []
+            if "timings non monotones" in " ".join(sync_issues):
+                words = sorted(words, key=lambda word: (word[0], word[1]))
+            if not words or any("désalignement sous-titres/texte" in issue for issue in sync_issues):
+                duration = float(context.get("audio_duration") or 0.0)
+                words = _estimate_words(duration, context["text"])
+            context["segments"] = _build_segments(context["text"], words)
         if context.get("animate"):
             from ..cli import _prepare_scene_clips  # partage la meme logique
 
@@ -182,4 +231,16 @@ class Monteur(Agent):
                 scene_videos=scene_videos if label == "9x16" else None,
             )
             outputs[label] = str(output)
-        return AgentResult(ok=True, artifacts={"outputs": outputs}, notes=[", ".join(f"{k} → {v}" for k, v in outputs.items())])
+        revision_notes = []
+        if sync_issues:
+            revision_notes.append("Correction de synchronisation appliquée avant le nouveau rendu")
+        if any(
+            item.get("quality_agent") == "QualitéRendu"
+            for item in feedback
+        ):
+            revision_notes.append("Rendu relancé après retour du contrôle qualité vidéo")
+        return AgentResult(
+            ok=True,
+            artifacts={"outputs": outputs},
+            notes=[", ".join(f"{k} → {v}" for k, v in outputs.items()), *revision_notes],
+        )
