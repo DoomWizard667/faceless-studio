@@ -2,6 +2,8 @@ name: Demo vidéo Blender
 
 on:
   workflow_dispatch:
+  push:
+    branches: [feature/procedural-director-blender]
   pull_request:
     types: [opened, synchronize, reopened]
 
