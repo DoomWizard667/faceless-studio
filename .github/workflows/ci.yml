@@ -29,3 +29,6 @@ jobs:
       - name: Smoke — histoire hors-ligne
         run: |
           python -m faceless.cli story --topic "Le bus de 3h12" --genre mystere
+      - name: Smoke — pipeline multi-agents
+        run: |
+          faceless agents --topic "Le bus de 3h12" --genre mystere --style dark_cinematic --tts edge --formats v --music none --no-sfx --outdir /tmp/faceless-agents-smoke
