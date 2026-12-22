@@ -1,7 +1,7 @@
 """Department-level orchestration for specialist agents.
 
-Directors coordinate existing deterministic specialists; they do not introduce
-LLM calls or change the media-generation implementations.
+Directors coordinate deterministic specialists and pass structured QA feedback
+back to them on revision attempts.
 """
 from __future__ import annotations
 
@@ -25,6 +25,22 @@ def _json_safe(value: Any) -> Any:
     return {"type": type(value).__name__}
 
 
+def _normalize_feedback(context: dict) -> list[dict[str, Any]]:
+    """Return a stable, serializable list of QA findings for a specialist."""
+    feedback = context.get("correction_request") or []
+    normalized = []
+    for item in feedback:
+        if not isinstance(item, dict):
+            continue
+        issues = item.get("issues") or []
+        normalized.append({
+            "quality_agent": str(item.get("quality_agent", "Contrôle qualité")),
+            "issues": [str(issue) for issue in issues],
+            "attempt": int(item.get("attempt", 1)),
+        })
+    return normalized
+
+
 class DepartmentDirector:
     """Supervises a defined group of specialist agents and standardizes reports."""
 
@@ -45,19 +61,36 @@ class DepartmentDirector:
         if agent.name not in self.specialists:
             raise ValueError(f"{agent.name} is not assigned to {self.name}")
 
+        feedback = _normalize_feedback(context)
+        instructions = [f"Department: {self.name}", f"Specialist role: {agent.role}"]
+        for item in feedback:
+            for issue in item["issues"]:
+                instructions.append(
+                    f"QA revision requested by {item['quality_agent']}: {issue}"
+                )
+
         task = AgentTask(
             task_id=task_id,
             owner=agent.name,
             objective=objective,
             deliverable=deliverable,
-            instructions=[f"Department: {self.name}", f"Specialist role: {agent.role}"],
+            instructions=instructions,
             acceptance_criteria=["The specialist returns a successful result."],
             attempt=attempt,
             max_attempts=max_attempts,
             status=TaskStatus.RUNNING,
+            metadata={"revision_feedback": feedback},
         )
+        # Give the specialist an isolated context: it can inspect feedback and
+        # adapt its work without mutating the orchestrator's control fields.
+        execution_context = dict(context)
+        execution_context["revision_feedback"] = feedback
+        execution_context["revision_instructions"] = [
+            instruction for instruction in instructions
+            if instruction.startswith("QA revision requested")
+        ]
         try:
-            result = agent.run(context)
+            result = agent.run(execution_context)
         except Exception as exc:
             task.status = TaskStatus.FAILED
             report = AgentReport(
@@ -96,6 +129,7 @@ class DepartmentDirector:
                 f"Objectif : {task.objective}",
                 f"Livrable : {task.deliverable}",
                 f"Tentative : {task.attempt}/{task.max_attempts}",
+                *([f"Retours QA transmis : {sum(len(item['issues']) for item in feedback)}"] if feedback else []),
                 *result.notes,
             ],
         )
