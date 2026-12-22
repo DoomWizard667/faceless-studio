@@ -30,7 +30,9 @@ def test_artiste_applies_visual_qa_feedback(tmp_path):
 
     assert output.exists()
     assert any("Correction visuelle appliquée" in note for note in result.notes)
-    assert np.asarray(Image.open(output).convert("L")).std() > 0
+    original_contrast = np.asarray(Image.open(source).convert("L")).std()
+    corrected_contrast = np.asarray(Image.open(output).convert("L")).std()
+    assert corrected_contrast > original_contrast * 2
 
 
 def test_monteur_reorders_non_monotonic_caption_timings(tmp_path, monkeypatch):
@@ -40,7 +42,8 @@ def test_monteur_reorders_non_monotonic_caption_timings(tmp_path, monkeypatch):
         captured["segments"] = segments
         return Path(out_path)
 
-    monkeypatch.setattr("faceless.render.render_video", fake_render_video)
+    # Monteur imports render_video into its own module namespace.
+    monkeypatch.setattr("faceless.agents.creators.render_video", fake_render_video)
     context = {
         "out_dir": str(tmp_path),
         "voice_path": str(tmp_path / "voice.mp3"),
