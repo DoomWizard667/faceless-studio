@@ -3,8 +3,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .base import Agent
+from .base import Agent, QAResult
 from .creators import Artiste, Monteur, Scripteur, VoixOff
+from .contracts import CorrectionRecord, Severity, TaskIssue, TaskStatus
 from .departments import AudioVisualDirector, CreativeDirector, DepartmentDirector, PostProductionDirector
 from .quality import ControleHistoire, ControleRendu, ControleSynchro, ControleVoix, ControleVisuels
 
@@ -38,12 +39,15 @@ class Realisateur:
                 f"\n▶ [{department.name} / {stage_name}] {agent.name} — "
                 f"{agent.role} (tentative {attempt}/{attempts})"
             )
+            context["attempt"] = attempt
             result, agent_report = department.execute(
                 agent,
                 context,
                 task_id=f"{stage_name.lower().replace(' ', '-')}-{attempt}",
                 objective=agent.role or f"Complete stage: {stage_name}",
                 deliverable=stage_name,
+                attempt=attempt,
+                max_attempts=attempts,
             )
             if not result.ok:
                 self._log(f"  ❌ {agent.name} — échec d'exécution")
@@ -70,7 +74,15 @@ class Realisateur:
 
             qa_results = []
             for qa in qas:
-                qa_result = qa.check(context)
+                try:
+                    qa_result = qa.check(context)
+                except Exception as exc:
+                    qa_result = QAResult(
+                        ok=False,
+                        score=0.0,
+                        issues=[f"Erreur pendant le contrôle : {type(exc).__name__}: {exc}"],
+                        details={"exception": type(exc).__name__},
+                    )
                 qa_results.append(qa_result)
                 status = "✅" if qa_result.ok else "❌"
                 self._log(f"  {status} {qa.name} — score {qa_result.score:.2f}")
@@ -78,6 +90,30 @@ class Realisateur:
                     self._log(f"    ⚠ {issue}")
 
             all_ok = all(r.ok for r in qa_results)
+            if qa_results:
+                agent_report.score = min(r.score for r in qa_results)
+            if not all_ok:
+                agent_report.status = TaskStatus.NEEDS_REVISION
+                for qa, qa_result in zip(qas, qa_results):
+                    if qa_result.ok:
+                        continue
+                    message = "; ".join(qa_result.issues) or "Critères d'acceptation non satisfaits."
+                    agent_report.issues.append(
+                        TaskIssue(
+                            code=f"QA_FAILED_{qa.name.upper()}",
+                            message=message,
+                            severity=Severity.ERROR,
+                            correction=f"Corriger le livrable de l'étape « {stage_name} » puis relancer {agent.name}.",
+                        )
+                    )
+                    agent_report.corrections.append(
+                        CorrectionRecord(
+                            attempt=attempt,
+                            summary=message,
+                            requested_by=qa.name,
+                            applied=False,
+                        )
+                    )
             self.history.append(
                 {
                     "stage": stage_name,
@@ -99,6 +135,12 @@ class Realisateur:
                 }
             )
             if all_ok:
+                for previous in self.history[:-1]:
+                    if previous.get("stage") != stage_name:
+                        continue
+                    previous_report = previous.get("agent_report", {})
+                    for correction in previous_report.get("corrections", []):
+                        correction["applied"] = True
                 return True
             if result.notes:
                 self._log("  … reprise demandée par le contrôle qualité")
