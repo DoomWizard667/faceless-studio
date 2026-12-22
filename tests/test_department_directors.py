@@ -35,7 +35,11 @@ def test_department_director_returns_structured_success_report():
     assert report.status is TaskStatus.SUCCEEDED
     assert report.agent == "Scripteur"
     assert report.artifacts == {"text": "A story"}
-    assert report.notes == ["done"]
+    assert report.notes == [
+        "Objectif : Write the story",
+        "Livrable : story.json",
+        "done",
+    ]
 
 
 def test_department_director_converts_agent_exception_to_failure_report():
