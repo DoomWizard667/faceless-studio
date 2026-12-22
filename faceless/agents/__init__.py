@@ -1,4 +1,5 @@
 from .base import Agent, AgentResult, QualityAgent, QAResult
+from .contracts import AgentReport, AgentTask, CorrectionRecord, Severity, TaskIssue, TaskStatus
 from .creators import Artiste, Monteur, Scripteur, VoixOff
 from .quality import (
     ControleHistoire,
@@ -14,6 +15,12 @@ __all__ = [
     "AgentResult",
     "QualityAgent",
     "QAResult",
+    "AgentTask",
+    "AgentReport",
+    "TaskIssue",
+    "CorrectionRecord",
+    "TaskStatus",
+    "Severity",
     "Scripteur",
     "VoixOff",
     "Artiste",
