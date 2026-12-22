@@ -1,6 +1,12 @@
 from .base import Agent, AgentResult, QualityAgent, QAResult
 from .contracts import AgentReport, AgentTask, CorrectionRecord, Severity, TaskIssue, TaskStatus
 from .creators import Artiste, Monteur, Scripteur, VoixOff
+from .departments import (
+    AudioVisualDirector,
+    CreativeDirector,
+    DepartmentDirector,
+    PostProductionDirector,
+)
 from .quality import (
     ControleHistoire,
     ControleRendu,
@@ -25,6 +31,10 @@ __all__ = [
     "VoixOff",
     "Artiste",
     "Monteur",
+    "DepartmentDirector",
+    "CreativeDirector",
+    "AudioVisualDirector",
+    "PostProductionDirector",
     "ControleHistoire",
     "ControleVoix",
     "ControleVisuels",
