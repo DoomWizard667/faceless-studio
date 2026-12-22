@@ -40,6 +40,10 @@ class Scripteur(Agent):
             hook_words = re.findall(r"\S+", revised_sentences[0])
             if len(hook_words) > 16:
                 revised_sentences[0] = " ".join(hook_words[:16]).rstrip(" ,;:") + "."
+        if "hook sans ponctuation finale" in feedback_text and revised_sentences:
+            hook = revised_sentences[0].rstrip()
+            if hook and not hook.endswith((".", "!", "?", "…")):
+                revised_sentences[0] = hook + "."
         replacements = {
             "un jour sombre et orageux": "ce soir-là, le ciel grondait",
             "il était une fois": "tout a commencé",
@@ -218,7 +222,10 @@ class Monteur(Agent):
             from ..tts import _build_segments, _estimate_words
 
             words = context["segments"].get("caption_words") or []
-            if "timings non monotones" in " ".join(sync_issues):
+            if any(
+                marker in " ".join(sync_issues)
+                for marker in ("timings non monotones", "scènes non monotones")
+            ):
                 words = sorted(words, key=lambda word: (word[0], word[1]))
             if not words or any("désalignement sous-titres/texte" in issue for issue in sync_issues):
                 duration = float(context.get("audio_duration") or 0.0)
