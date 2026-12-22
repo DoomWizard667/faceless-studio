@@ -62,7 +62,11 @@ class DepartmentDirector:
             agent=agent.name,
             status=task.status,
             artifacts=result.artifacts,
-            notes=list(result.notes),
+            notes=[
+                f"Objectif : {task.objective}",
+                f"Livrable : {task.deliverable}",
+                *result.notes,
+            ],
         )
         return result, report
 
