@@ -6,7 +6,7 @@ from pathlib import Path
 from ..config import VERTICAL, HORIZONTAL
 from ..images import fit_image, render_placeholder
 from ..render import render_video
-from ..stories import generate_story
+from ..stories import Story, generate_story
 from ..tts import synthesize
 from .base import Agent, AgentResult
 
@@ -35,6 +35,28 @@ class Scripteur(Agent):
             seed=seed,
             length=length,
         )
+        revised_sentences = list(story.sentences)
+        if "hook" in feedback_text and "viser ≤ 16" in feedback_text and revised_sentences:
+            hook_words = re.findall(r"\S+", revised_sentences[0])
+            if len(hook_words) > 16:
+                revised_sentences[0] = " ".join(hook_words[:16]).rstrip(" ,;:") + "."
+        replacements = {
+            "un jour sombre et orageux": "ce soir-là, le ciel grondait",
+            "il était une fois": "tout a commencé",
+            "je ne pouvais pas croire mes yeux": "la scène m'a laissé sans voix",
+            "la réalité m'a frappé de plein fouet": "j'ai compris trop tard ce qui se passait",
+        }
+        for phrase, replacement in replacements.items():
+            if phrase in feedback_text:
+                revised_sentences = [
+                    re.sub(re.escape(phrase), replacement, sentence, flags=re.IGNORECASE)
+                    for sentence in revised_sentences
+                ]
+        if revised_sentences != story.sentences:
+            story = Story(
+                topic=story.topic, genre=story.genre, title=story.title,
+                sentences=revised_sentences,
+            )
         words = len(re.findall(r"\S+", story.text))
         sentences = [s.strip() for s in re.split(r"(?<=[.!?…])\s+", story.text) if s.strip()]
         return AgentResult(
