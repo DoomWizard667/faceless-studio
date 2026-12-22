@@ -139,8 +139,9 @@ def _build_environment(bpy, mats, kind, seed):
     elif kind == "room":
         _cube(bpy, "back_wall", (0, 5, 2.2), (12, 0.25, 4.4), mats["wall"])
         _cube(bpy, "side_wall", (-5.8, 0, 2.2), (0.25, 10, 4.4), mats["wall"])
-        _cube(bpy, "table", (1.7, 0.8, 0.85), (2.5, 1.1, 0.12), mats["wood"])
-        for x in (0.7, 2.7):
+        # Keep the central sightline clear for narrative props such as doors.
+        _cube(bpy, "table", (-2.8, 0.8, 0.85), (2.0, 1.0, 0.12), mats["wood"])
+        for x in (-3.5, -2.1):
             for y in (0.45, 1.15):
                 _cube(bpy, "table_leg", (x, y, 0.4), (0.12, 0.12, 0.8), mats["wood"])
     elif kind == "park":
@@ -192,9 +193,12 @@ def _camera(bpy, scene, camera_type, frame_start, frame_end, shot=None):
     # Aim using track quaternion for stable framing.
     from mathutils import Vector
     has_door = any(word in (str((shot or {}).get("narration", "")) + " " + str((shot or {}).get("event", ""))).lower() for word in ("porte", "door", "entrée", "entree", "serrure"))
-    target = Vector((0.55, 1.25, 1.15) if has_door else (0, 1.0, 1.0))
+    # A door shot must frame the whole door and the avatar together in 9:16.
+    target = Vector((0.65, 1.65, 1.35) if has_door else (0, 1.0, 1.0))
+    if has_door:
+        camera.location = (0.55, -9.5, 3.35)
     camera.rotation_euler = (target - camera.location).to_track_quat("-Z", "Y").to_euler()
-    camera.data.lens = {"wide": 32, "medium": 48, "close": 62, "tracking": 42, "low_angle": 40}.get(camera_type, 48)
+    camera.data.lens = 34 if has_door else {"wide": 32, "medium": 48, "close": 62, "tracking": 42, "low_angle": 40}.get(camera_type, 48)
     scene.camera = camera
     camera.keyframe_insert(data_path="location", frame=frame_start)
     end_loc = (0.45, -8.0, 3.25) if camera_type == "tracking" else (0, -7.9, 3.25)
