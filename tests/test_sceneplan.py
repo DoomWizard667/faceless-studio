@@ -38,3 +38,30 @@ def test_scene_plan_rejects_unknown_action():
     plan = ScenePlan(scenes=[Scene(id=1, start=0, end=1, narration="x", action="fly")])
     with pytest.raises(ValueError):
         plan.to_json()
+
+def test_scene_plan_derives_story_environment_time_and_emotion():
+    plan = plan_from_sentences([
+        (0.0, 2.0, "La porte rouge apparaît dans une maison obscure."),
+        (2.0, 4.0, "Il court dans la rue au coucher du soleil."),
+        (4.0, 6.0, "Il découvre un arbre dans le parc."),
+    ])
+    first, second, third = plan.scenes
+    assert first.environment == "room"
+    assert first.time_of_day == "night"
+    assert first.emotion == "fear"
+    assert first.palette == "midnight_blue"
+    assert second.environment == "street"
+    assert second.action == "run"
+    assert second.camera == "tracking"
+    assert second.time_of_day == "sunset"
+    assert third.environment == "park"
+
+
+def test_scene_plan_uses_deterministic_varied_defaults():
+    sentences = [(float(i), float(i + 1), "Le personnage avance.") for i in range(4)]
+    first = plan_from_sentences(sentences)
+    second = plan_from_sentences(sentences)
+    assert [s.environment for s in first.scenes] == ["town", "street", "room", "park"]
+    assert [s.camera for s in first.scenes] == [s.camera for s in second.scenes]
+    assert [s.time_of_day for s in first.scenes] == [s.time_of_day for s in second.scenes]
+    assert len({s.environment for s in first.scenes}) == 4
