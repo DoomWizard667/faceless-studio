@@ -69,3 +69,31 @@ def test_monteur_reorders_non_monotonic_caption_timings(tmp_path, monkeypatch):
 
     assert starts == sorted(starts)
     assert any("Correction de synchronisation" in note for note in result.notes)
+
+
+
+def test_scripteur_shortens_hook_when_qa_requests_it(monkeypatch):
+    from faceless.agents.creators import Scripteur
+    from faceless.stories import Story
+
+    monkeypatch.setattr(
+        "faceless.agents.creators.generate_story",
+        lambda *args, **kwargs: Story(
+            topic="test", genre="horreur", title="test",
+            sentences=[
+                "Voici un hook beaucoup trop long qui dépasse largement la limite de seize mots demandée.",
+                "Une deuxième phrase.",
+                "Une troisième phrase.",
+            ],
+        ),
+    )
+    result = Scripteur().run({
+        "topic": "test",
+        "revision_feedback": [{
+            "quality_agent": "QualitéHistoire",
+            "issues": ["hook un peu long (18 mots, viser ≤ 16)"],
+            "attempt": 2,
+        }],
+    })
+
+    assert len(result.artifacts["story"].hook.split()) <= 16
