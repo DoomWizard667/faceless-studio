@@ -95,6 +95,7 @@ class DepartmentDirector:
             notes=[
                 f"Objectif : {task.objective}",
                 f"Livrable : {task.deliverable}",
+                f"Tentative : {task.attempt}/{task.max_attempts}",
                 *result.notes,
             ],
         )
