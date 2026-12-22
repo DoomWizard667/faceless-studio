@@ -4,6 +4,7 @@ Ouvre le dossier `docs/obsidian` dans Obsidian comme vault.
 
 ## Notes de départ
 
+- [[Reprise projet]]
 - [[Tableau de bord]]
 - [[Références de style]]
 - [[Contrôle qualité]]
