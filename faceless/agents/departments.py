@@ -5,8 +5,24 @@ LLM calls or change the media-generation implementations.
 """
 from __future__ import annotations
 
+from pathlib import Path
+from typing import Any
+
 from .base import Agent, AgentResult
 from .contracts import AgentReport, AgentTask, Severity, TaskIssue, TaskStatus
+
+
+def _json_safe(value: Any) -> Any:
+    """Keep reports JSON-serializable without altering live pipeline artifacts."""
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    if isinstance(value, Path):
+        return str(value)
+    if isinstance(value, dict):
+        return {str(key): _json_safe(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(item) for item in value]
+    return {"type": type(value).__name__}
 
 
 class DepartmentDirector:
@@ -61,7 +77,7 @@ class DepartmentDirector:
             task_id=task.task_id,
             agent=agent.name,
             status=task.status,
-            artifacts=result.artifacts,
+            artifacts=_json_safe(result.artifacts),
             notes=[
                 f"Objectif : {task.objective}",
                 f"Livrable : {task.deliverable}",
