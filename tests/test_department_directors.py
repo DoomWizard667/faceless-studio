@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from faceless.agents.base import Agent, AgentResult
@@ -14,7 +16,11 @@ class SuccessfulAgent(Agent):
     role = "writes a story"
 
     def run(self, context):
-        return AgentResult(ok=True, artifacts={"text": "A story"}, notes=["done"])
+        return AgentResult(
+            ok=True,
+            artifacts={"text": "A story", "story": object()},
+            notes=["done"],
+        )
 
 
 class BrokenAgent(Agent):
@@ -34,7 +40,11 @@ def test_department_director_returns_structured_success_report():
     assert result.ok is True
     assert report.status is TaskStatus.SUCCEEDED
     assert report.agent == "Scripteur"
-    assert report.artifacts == {"text": "A story"}
+    assert report.artifacts == {
+        "text": "A story",
+        "story": {"type": "object"},
+    }
+    json.dumps(report.to_dict())
     assert report.notes == [
         "Objectif : Write the story",
         "Livrable : story.json",
