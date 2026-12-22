@@ -2,8 +2,9 @@ import json
 
 import pytest
 
-from faceless.agents.base import Agent, AgentResult
+from faceless.agents.base import Agent, AgentResult, QAResult
 from faceless.agents.contracts import Severity, TaskStatus
+from faceless.agents.director import Realisateur
 from faceless.agents.departments import (
     AudioVisualDirector,
     CreativeDirector,
@@ -48,6 +49,7 @@ def test_department_director_returns_structured_success_report():
     assert report.notes == [
         "Objectif : Write the story",
         "Livrable : story.json",
+        "Tentative : 1/1",
         "done",
     ]
 
@@ -76,3 +78,69 @@ def test_departments_have_non_overlapping_responsibilities():
     assert CreativeDirector.specialists == ("Scripteur",)
     assert AudioVisualDirector.specialists == ("VoixOff", "Artiste")
     assert PostProductionDirector.specialists == ("Monteur",)
+
+
+
+class RetryAgent(Agent):
+    name = "Scripteur"
+    role = "writes a story with retries"
+
+    def run(self, context):
+        return AgentResult(ok=True, artifacts={"seen_attempt": context["attempt"]})
+
+
+class RetryQA:
+    name = "RetryQA"
+
+    def check(self, context):
+        if context["attempt"] < 2:
+            return QAResult(ok=False, score=0.2, issues=["first attempt rejected"])
+        return QAResult(ok=True, score=0.95)
+
+
+class BrokenQA:
+    name = "BrokenQA"
+
+    def check(self, context):
+        raise RuntimeError("controlled QA failure")
+
+
+def test_realisateur_increments_attempt_and_records_applied_correction():
+    director = Realisateur(verbose=False)
+    context = {}
+
+    ok = director._stage(
+        "Écriture",
+        RetryAgent(),
+        CreativeDirector(),
+        [RetryQA()],
+        context,
+        retry=1,
+    )
+
+    assert ok is True
+    assert context["seen_attempt"] == 2
+    assert len(director.history) == 2
+    first_report = director.history[0]["agent_report"]
+    assert first_report["status"] == TaskStatus.NEEDS_REVISION.value
+    assert first_report["corrections"][0]["attempt"] == 1
+    assert first_report["corrections"][0]["applied"] is True
+    assert director.history[1]["agent_report"]["status"] == TaskStatus.SUCCEEDED.value
+
+
+def test_realisateur_records_quality_checker_exception_without_crashing():
+    director = Realisateur(verbose=False)
+
+    ok = director._stage(
+        "Écriture",
+        RetryAgent(),
+        CreativeDirector(),
+        [BrokenQA()],
+        {},
+        retry=0,
+    )
+
+    assert ok is False
+    assert director.history[0]["qa"][0]["ok"] is False
+    assert "controlled QA failure" in director.history[0]["qa"][0]["issues"][0]
+    assert director.history[0]["agent_report"]["status"] == TaskStatus.NEEDS_REVISION.value
