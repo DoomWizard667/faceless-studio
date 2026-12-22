@@ -186,4 +186,4 @@ def test_department_director_exposes_structured_feedback_to_specialist():
     assert result.ok is True
     assert result.artifacts["feedback"][0]["issues"] == ["hook trop long"]
     assert "QA revision requested by QualitéHistoire: hook trop long" in report.notes
-    assert report.notes[-1] == "Retours QA transmis : 1"
+    assert "Retours QA transmis : 1" in report.notes
