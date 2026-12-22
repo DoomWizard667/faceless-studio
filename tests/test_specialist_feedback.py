@@ -81,7 +81,7 @@ def test_scripteur_shortens_hook_when_qa_requests_it(monkeypatch):
         lambda *args, **kwargs: Story(
             topic="test", genre="horreur", title="test",
             sentences=[
-                "Voici un hook beaucoup trop long qui dépasse largement la limite de seize mots demandée.",
+                "Voici un hook vraiment beaucoup trop long qui dépasse largement la limite stricte de seize mots demandée par le contrôle qualité.",
                 "Une deuxième phrase.",
                 "Une troisième phrase.",
             ],
@@ -91,7 +91,7 @@ def test_scripteur_shortens_hook_when_qa_requests_it(monkeypatch):
         "topic": "test",
         "revision_feedback": [{
             "quality_agent": "QualitéHistoire",
-            "issues": ["hook un peu long (18 mots, viser ≤ 16)"],
+            "issues": ["hook un peu long (20 mots, viser ≤ 16)"],
             "attempt": 2,
         }],
     })
