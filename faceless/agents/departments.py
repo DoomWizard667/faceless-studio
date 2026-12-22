@@ -130,6 +130,11 @@ class DepartmentDirector:
                 f"Livrable : {task.deliverable}",
                 f"Tentative : {task.attempt}/{task.max_attempts}",
                 *([f"Retours QA transmis : {sum(len(item['issues']) for item in feedback)}"] if feedback else []),
+                *[
+                    f"QA revision requested by {item['quality_agent']}: {issue}"
+                    for item in feedback
+                    for issue in item["issues"]
+                ],
                 *result.notes,
             ],
         )
