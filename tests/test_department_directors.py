@@ -86,7 +86,10 @@ class RetryAgent(Agent):
     role = "writes a story with retries"
 
     def run(self, context):
-        return AgentResult(ok=True, artifacts={"seen_attempt": context["attempt"]})
+        return AgentResult(ok=True, artifacts={
+            "seen_attempt": context["attempt"],
+            "seen_feedback": context.get("revision_feedback", []),
+        })
 
 
 class RetryQA:
@@ -120,13 +123,20 @@ def test_realisateur_increments_attempt_and_records_applied_correction():
 
     assert ok is True
     assert context["seen_attempt"] == 2
+    assert context["seen_feedback"] == [{
+        "quality_agent": "RetryQA",
+        "issues": ["first attempt rejected"],
+        "attempt": 1,
+    }]
     assert len(director.history) == 2
     first_report = director.history[0]["agent_report"]
     assert first_report["status"] == TaskStatus.NEEDS_REVISION.value
     assert first_report["corrections"][0]["attempt"] == 1
     assert first_report["corrections"][0]["applied"] is False
     assert context["correction_request"][0]["issues"] == ["first attempt rejected"]
-    assert director.history[1]["agent_report"]["status"] == TaskStatus.SUCCEEDED.value
+    second_report = director.history[1]["agent_report"]
+    assert second_report["status"] == TaskStatus.SUCCEEDED.value
+    assert second_report["corrections"][0]["applied"] is True
 
 
 def test_realisateur_records_quality_checker_exception_without_crashing():
@@ -145,3 +155,35 @@ def test_realisateur_records_quality_checker_exception_without_crashing():
     assert director.history[0]["qa"][0]["ok"] is False
     assert "controlled QA failure" in director.history[0]["qa"][0]["issues"][0]
     assert director.history[0]["agent_report"]["status"] == TaskStatus.NEEDS_REVISION.value
+
+
+
+class FeedbackAwareAgent(Agent):
+    name = "Scripteur"
+    role = "uses QA feedback"
+
+    def run(self, context):
+        return AgentResult(
+            ok=True,
+            artifacts={"feedback": context.get("revision_feedback", [])},
+        )
+
+
+def test_department_director_exposes_structured_feedback_to_specialist():
+    context = {
+        "correction_request": [{
+            "quality_agent": "QualitéHistoire",
+            "issues": ["hook trop long"],
+            "attempt": 1,
+        }]
+    }
+    result, report = CreativeDirector().execute(
+        FeedbackAwareAgent(), context, task_id="story-revision",
+        objective="Revise story", deliverable="story.json", attempt=2,
+        max_attempts=2,
+    )
+
+    assert result.ok is True
+    assert result.artifacts["feedback"][0]["issues"] == ["hook trop long"]
+    assert "QA revision requested by QualitéHistoire: hook trop long" in report.notes
+    assert report.notes[-1] == "Retours QA transmis : 1"
