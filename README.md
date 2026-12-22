@@ -5,6 +5,10 @@ vampirisantes, sans montrer votre visage ni utiliser votre voix.
 
 De l'idée au MP4 : **histoire → voix off → images → sous-titres → vidéo**.
 
+## Vault Obsidian
+
+Une structure de notes pour organiser les idées, les productions et les références est disponible dans [`docs/obsidian/`](docs/obsidian/README.md).
+
 ## Installation
 
 ```bash
