@@ -16,20 +16,31 @@ class Scripteur(Agent):
     role = "écrit l'histoire (hook, tension, chute)"
 
     def run(self, context: dict) -> AgentResult:
-        seed = context.get("attempt", 0) + (context.get("seed") or 0)
+        feedback = context.get("revision_feedback") or []
+        feedback_text = " ".join(
+            issue for item in feedback for issue in item.get("issues", [])
+        ).lower()
+        # A retry creates a new candidate and adapts length to the QA finding.
+        seed_offset = sum(ord(char) for char in feedback_text)
+        seed = context.get("attempt", 0) + (context.get("seed") or 0) + seed_offset
+        length = context.get("length", "court")
+        if "trop court" in feedback_text or "viser ≥" in feedback_text:
+            length = "1min"
+        elif "histoire longue" in feedback_text or "viser ≤" in feedback_text:
+            length = "court"
         story = generate_story(
             context["topic"],
             genre=context.get("genre", "horreur"),
             use_llm=context.get("use_llm", False),
             seed=seed,
-            length=context.get("length", "court"),
+            length=length,
         )
         words = len(re.findall(r"\S+", story.text))
         sentences = [s.strip() for s in re.split(r"(?<=[.!?…])\s+", story.text) if s.strip()]
         return AgentResult(
             ok=True,
             artifacts={"story": story, "text": story.text, "word_count": words, "sentences": sentences},
-            notes=[f"{len(sentences)} phrases, {words} mots"],
+            notes=[f"{len(sentences)} phrases, {words} mots", *([f"Révision appliquée : nouvelle variante, longueur « {length} »"] if feedback else [])],
         )
 
 
@@ -41,7 +52,10 @@ class VoixOff(Agent):
         out_dir = Path(context["out_dir"])
         voice_path = Path(context.get("voice_path") or out_dir / "voice.mp3")
         text = context["text"]
-        if voice_path.exists() and not context.get("force_tts"):
+        feedback = context.get("revision_feedback") or []
+        # Do not reuse rejected audio after a QA revision request.
+        force_tts = context.get("force_tts") or bool(feedback)
+        if voice_path.exists() and not force_tts:
             from moviepy import AudioFileClip
 
             with AudioFileClip(str(voice_path)) as clip:
@@ -63,7 +77,7 @@ class VoixOff(Agent):
                 "segments": segments,
                 "audio_duration": audio_duration,
             },
-            notes=[note],
+            notes=[note, *([f"Révision audio relancée après {sum(len(item.get('issues', [])) for item in feedback)} retour(s) QA"] if feedback else [])],
         )
 
 
