@@ -34,7 +34,7 @@ TIME_RULES = (
     (r"coucher|crépuscule|crepuscule|fin de journée", "sunset"),
 )
 EMOTION_RULES = (
-    (r"peur|effray|terrif|angoiss|panique|menace|monstre", "fear"),
+    (r"peur|effray|terrif|angoiss|panique|menace|monstre|obscur|sombre", "fear"),
     (r"surpris|stupefait|stupéfait|incroyable|soudain|choc", "surprise"),
     (r"triste|pleure|solitude|désesp|desesp", "sad"),
     (r"heureux|sourit|joie|rire|amus", "happy"),
