@@ -149,14 +149,50 @@ def _build_environment(bpy, mats, kind, seed):
             _cube(bpy, "tree_crown", (x, y, 2.1), (1.4, 1.4, 1.3), mats["grass"], 0.1)
 
 
-def _camera(bpy, scene, camera_type, frame_start, frame_end):
+def _build_story_props(bpy, mats, shot):
+    """Add prominent props named in the narration."""
+    narration = (str(shot.get("narration", "")) + " " + str(shot.get("event", ""))).lower()
+    if any(word in narration for word in ("porte", "door", "entrée", "entree", "serrure")):
+        _cube(bpy, "story_red_door_frame", (1.55, 1.85, 1.22), (1.62, 0.20, 2.55), mats["door_frame"], 0.025)
+        _cube(bpy, "story_red_door", (1.55, 1.70, 1.22), (1.34, 0.12, 2.30), mats["door"], 0.025)
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.075, location=(2.05, 1.60, 1.15))
+        handle = bpy.context.object
+        handle.name = "story_red_door_handle"
+        handle.data.materials.append(mats["door_handle"])
+        _cube(bpy, "story_door_threshold", (1.55, 1.40, 0.08), (1.75, 0.65, 0.12), mats["door_frame"], 0.02)
+
+
+def _apply_scene_mood(scene, shot, light_data):
+    time_of_day = shot.get("time_of_day", "day")
+    emotion = shot.get("emotion", "neutral")
+    palette = shot.get("palette", "bright_saturated")
+    if time_of_day == "night" or palette == "midnight_blue":
+        scene.world.color = (0.018, 0.028, 0.075)
+        light_data.energy = 300
+        scene.view_settings.look = "High Contrast"
+    elif time_of_day == "sunset" or palette == "warm_dusk":
+        scene.world.color = (0.20, 0.075, 0.035)
+        light_data.energy = 430
+    elif time_of_day == "sunrise" or palette == "soft_dawn":
+        scene.world.color = (0.16, 0.12, 0.10)
+        light_data.energy = 470
+    elif emotion == "sad" or palette == "muted_cool":
+        scene.world.color = (0.045, 0.075, 0.12)
+        light_data.energy = 380
+    else:
+        scene.world.color = (0.12, 0.12, 0.12)
+        light_data.energy = 520
+
+
+def _camera(bpy, scene, camera_type, frame_start, frame_end, shot=None):
     bpy.ops.object.camera_add(location=(0, -8.5, 3.1))
     camera = bpy.context.object
     camera.name = "shot_camera"
     camera.rotation_euler = (math.radians(90), 0, 0)
     # Aim using track quaternion for stable framing.
     from mathutils import Vector
-    target = Vector((0, 1.0, 1.0))
+    has_door = any(word in (str((shot or {}).get("narration", "")) + " " + str((shot or {}).get("event", ""))).lower() for word in ("porte", "door", "entrée", "entree", "serrure"))
+    target = Vector((0.55, 1.25, 1.15) if has_door else (0, 1.0, 1.0))
     camera.rotation_euler = (target - camera.location).to_track_quat("-Z", "Y").to_euler()
     camera.data.lens = {"wide": 32, "medium": 48, "close": 62, "tracking": 42, "low_angle": 40}.get(camera_type, 48)
     scene.camera = camera
@@ -184,7 +220,9 @@ def render_plan(plan_path: Path, output_dir: Path, samples: int = 8, engine: str
         "house_a": _material(bpy, "house_yellow", (0.96, 0.66, 0.24)),
         "house_b": _material(bpy, "house_coral", (0.85, 0.29, 0.23)),
         "roof": _material(bpy, "roof_dark", (0.25, 0.16, 0.2)),
-        "door": _material(bpy, "door_teal", (0.12, 0.48, 0.48)),
+        "door": _material(bpy, "door_red", (0.78, 0.025, 0.035)),
+        "door_frame": _material(bpy, "door_frame_dark", (0.12, 0.055, 0.045)),
+        "door_handle": _material(bpy, "door_handle_gold", (0.95, 0.62, 0.12)),
         "wall": _material(bpy, "room_wall", (0.78, 0.8, 0.84)),
         "wood": _material(bpy, "wood", (0.38, 0.22, 0.12)),
     }
@@ -228,10 +266,11 @@ def render_plan(plan_path: Path, output_dir: Path, samples: int = 8, engine: str
         frames = max(2, round(duration * fps))
         scene.frame_end = frames
         _build_environment(bpy, mats, shot.get("environment", "town"), index)
+        _build_story_props(bpy, mats, shot)
         position = tuple(shot.get("position", (0.0, 0.0, 0.0)))
         avatar = _build_avatar(bpy, mats, scene, fps, position=position)
         _animate_avatar(avatar, shot.get("action", "walk"), 1, frames, fps, position=position)
-        _camera(bpy, scene, shot.get("camera", "medium"), 1, frames)
+        _camera(bpy, scene, shot.get("camera", "medium"), 1, frames, shot)
         # Camera aims at the avatar; animation remains readable in a vertical crop.
         light_data = bpy.data.lights.new(name="key_light", type="AREA")
         light_data.energy = 520
@@ -241,6 +280,7 @@ def render_plan(plan_path: Path, output_dir: Path, samples: int = 8, engine: str
         scene.collection.objects.link(light_obj)
         light_obj.location = (-3.5, -4.5, 7)
         light_obj.rotation_euler = (math.radians(25), 0, math.radians(-25))
+        _apply_scene_mood(scene, shot, light_data)
         scene.camera.data.lens = max(32, scene.camera.data.lens)
         # Blender 5.0+ separates image and video media types.
         if hasattr(scene.render.image_settings, "media_type"):
