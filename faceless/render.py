@@ -487,6 +487,22 @@ def _merge_layers(layers, total):
     return AudioArrayClip(mixed, fps=fps)
 
 
+def _select_scene_media(index: int, scene_count: int, scene_videos, image_paths):
+    """Sélectionne la source d'une scène sans repli silencieux en mode vidéo."""
+    if scene_videos is not None:
+        if len(scene_videos) != scene_count:
+            raise ValueError(
+                f"Expected {scene_count} animated scene clips, got {len(scene_videos)}"
+            )
+        path = Path(scene_videos[index])
+        if not path.is_file():
+            raise FileNotFoundError(f"Animated scene clip is missing: {path}")
+        return "video", path
+    if not image_paths:
+        raise ValueError("At least one image is required when no animated scene clips are provided")
+    return "image", Path(image_paths[index % len(image_paths)])
+
+
 def render_video(
     voice_path: str | Path,
     segments: dict,
@@ -514,8 +530,14 @@ def render_video(
     if not sentences:
         sentences = [(0.0, total, "")]
 
-    n_images = len(image_paths)
     scene_readers: dict = {}
+    if scene_videos is not None and len(scene_videos) != len(sentences):
+        raise ValueError(
+            f"Expected {len(sentences)} Blender clips for {len(sentences)} scenes, "
+            f"got {len(scene_videos)}"
+        )
+    if scene_videos is None and not image_paths:
+        raise ValueError("No scene images or animated clips were provided")
     caption_dir = out_path.parent / "tmp_captions"
     shutil.rmtree(caption_dir, ignore_errors=True)
     caption_dir.mkdir(parents=True, exist_ok=True)
@@ -530,18 +552,15 @@ def render_video(
         scene_start = starts[i]
         scene_end = starts[i + 1] if i + 1 < len(sentences) else total
         duration = max(scene_end - scene_start, 0.6)
-        image_path = image_paths[i % n_images]
-        scene_mp4 = None
-        if scene_videos:
-            candidate = Path(scene_videos[i % len(scene_videos)])
-            if candidate.exists():
-                scene_mp4 = candidate
-        if scene_mp4 is not None:
-            clip = _animated_scene_clip(scene_mp4, size, scene_start, duration,
+        media_kind, media_path = _select_scene_media(
+            i, len(sentences), scene_videos, image_paths
+        )
+        if media_kind == "video":
+            clip = _animated_scene_clip(media_path, size, scene_start, duration,
                                         readers=scene_readers)
         else:
             clip = _scene_clip(
-                image_path,
+                media_path,
                 size,
                 scene_start,
                 duration,
@@ -557,13 +576,13 @@ def render_video(
             clip = clip.with_effects([vfx.CrossFadeIn(0.5)])
         layers.append(clip)
 
-    if not bg_video:
+    if not bg_video and scene_videos is None:
         layers += _particles(size, total, accent)
         # vie permanente de l'image : brouillard qui traverse + lumiere qui respire
         layers += _fog_drift_clips(size, total, seed=17 + (len(sentences) % 5))
         layers.append(_ambient_light_clip(size, total))
 
-    if style in STICKER_STYLES and not bg_video:
+    if style in STICKER_STYLES and not bg_video and scene_videos is None:
         rng_stickers = random.Random(f"stickers-{out_path}")
         layers += _sticker_clips(sentences, size, caption_dir, accent, rng_stickers)
         # avatar "moi" anime dans chaque scene (sauf gros plan visage) — codes viraux
