@@ -1,5 +1,3 @@
-from pathlib import Path
-
 import pytest
 
 from faceless.render import _select_scene_media
