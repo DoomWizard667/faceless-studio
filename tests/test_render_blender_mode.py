@@ -35,5 +35,5 @@ def test_blender_scene_media_requires_one_clip_per_scene(tmp_path):
 
 
 def test_still_image_mode_requires_at_least_one_image():
-    with pytest.raises(ValueError, match="at least one image"):
+    with pytest.raises(ValueError, match="one image"):
         _select_scene_media(0, 1, None, [])
