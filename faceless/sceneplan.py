@@ -12,13 +12,19 @@ from pathlib import Path
 from typing import Any
 
 PLAN_VERSION = 1
-ACTIONS = {"idle", "walk", "run", "talk", "dribble", "jump", "react"}
+ACTIONS = {"idle", "walk", "run", "talk", "dribble", "jump", "react", "celebrate", "point", "crouch", "wave", "think"}
 CAMERAS = {"wide", "medium", "close", "tracking", "low_angle"}
 ENVIRONMENTS = {"town", "street", "room", "park", "studio"}
 ACTION_RULES = (
     (r"cour|fuit|sprint|course|rapide|vite", "run"),
     (r"ballon|dribble|basket", "dribble"),
     (r"saute|bondit|saut", "jump"),
+    (r"celebr|victoire|gagne|heureux|content|triomphe", "celebrate"),
+    (r"accroup|se cache|cache derriere|se baisse", "crouch"),
+    (r"fait signe|salue|au revoir|bonjour|agite la main", "wave"),
+    (r"pointe|montre du doigt|indique|désigne", "point"),
+    (r"reflechit|réfléchit|pense|hesite|hésite", "think"),
+    (r"surpris|effray|choque|stupéfait|sursaut", "react"),
     (r"crie|parle|dit|demande|repond|répond|explique", "talk"),
 )
 
