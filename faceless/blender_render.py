@@ -110,19 +110,106 @@ def _animate_avatar(parts, action, frame_start, frame_end, fps, position=(0.0, 0
             _key(arm_r, f, rotation=(swing * 0.8, 0, 0))
             if action == "dribble":
                 _key(torso, f, location=(0, 0, 1.15 + abs(math.sin(phase)) * 0.04))
-    elif action in {"talk", "react"}:
-        _key(arm_r, frame_start, rotation=(0, 0, -0.15))
-        _key(arm_r, (frame_start + frame_end) // 2, rotation=(0, 0, -0.75))
-        _key(arm_r, frame_end, rotation=(0, 0, -0.15))
+    elif action == "idle":
+        # Even a pause should feel alive: restrained breathing and head movement.
+        mid = (frame_start + frame_end) // 2
+        _key(torso, frame_start, location=(0, 0, 1.12))
+        _key(torso, mid, location=(0, 0, 1.18))
+        _key(torso, frame_end, location=(0, 0, 1.12))
+        _key(head, frame_start, rotation=(0, 0, -0.035))
+        _key(head, mid, rotation=(0, 0, 0.035))
+        _key(head, frame_end, rotation=(0, 0, -0.035))
+        _key(arm_l, frame_start, rotation=(0, 0, -0.08))
+        _key(arm_l, mid, rotation=(0, 0, -0.16))
+        _key(arm_l, frame_end, rotation=(0, 0, -0.08))
+        _key(arm_r, frame_start, rotation=(0, 0, 0.08))
+        _key(arm_r, mid, rotation=(0, 0, 0.16))
+        _key(arm_r, frame_end, rotation=(0, 0, 0.08))
+    elif action == "talk":
+        # Alternating gestures and small nods instead of one static arm lift.
+        mid = (frame_start + frame_end) // 2
+        q1 = frame_start + (mid - frame_start) // 2
+        q3 = mid + (frame_end - mid) // 2
+        _key(arm_r, frame_start, rotation=(0, 0, -0.12))
+        _key(arm_r, q1, rotation=(0, 0, -0.68))
+        _key(arm_r, mid, rotation=(0, 0, -0.28))
+        _key(arm_r, q3, rotation=(0, 0, -0.78))
+        _key(arm_r, frame_end, rotation=(0, 0, -0.12))
+        _key(arm_l, frame_start, rotation=(0, 0, 0.08))
+        _key(arm_l, mid, rotation=(0, 0, 0.42))
+        _key(arm_l, frame_end, rotation=(0, 0, 0.08))
         _key(head, frame_start, rotation=(0, 0, -0.04))
+        _key(head, mid, rotation=(0, 0, 0.06))
+        _key(head, frame_end, rotation=(0, 0, -0.04))
+        _key(torso, frame_start, location=(0, 0, 1.12))
+        _key(torso, mid, location=(0, 0, 1.18))
+        _key(torso, frame_end, location=(0, 0, 1.12))
+    elif action == "react":
+        mid = (frame_start + frame_end) // 2
+        _key(torso, frame_start, location=(0, 0, 1.15), rotation=(0, 0, 0))
+        _key(torso, mid, location=(0, -0.08, 1.22), rotation=(0.12, 0, 0))
+        _key(torso, frame_end, location=(0, 0, 1.15), rotation=(0, 0, 0))
+        _key(arm_l, frame_start, rotation=(0, 0, -0.1))
+        _key(arm_l, mid, rotation=(0, 0, -0.95))
+        _key(arm_l, frame_end, rotation=(0, 0, -0.2))
+        _key(arm_r, frame_start, rotation=(0, 0, 0.1))
+        _key(arm_r, mid, rotation=(0, 0, 0.95))
+        _key(arm_r, frame_end, rotation=(0, 0, 0.2))
+        _key(head, frame_start, rotation=(0, 0, 0))
+        _key(head, mid, rotation=(0, 0, -0.12))
         _key(head, frame_end, rotation=(0, 0, 0.04))
+    elif action == "celebrate":
+        mid = (frame_start + frame_end) // 2
+        _key(torso, frame_start, location=(0, 0, 1.15))
+        _key(torso, mid, location=(0, 0, 1.42))
+        _key(torso, frame_end, location=(0, 0, 1.15))
+        for arm, sign in ((arm_l, -1), (arm_r, 1)):
+            _key(arm, frame_start, rotation=(0, 0, sign * 0.15))
+            _key(arm, mid, rotation=(0, 0, sign * 1.15))
+            _key(arm, frame_end, rotation=(0, 0, sign * 0.15))
+        _key(head, mid, rotation=(0, 0, 0.12))
+    elif action == "point":
+        _key(arm_r, frame_start, rotation=(0, 0, -0.1))
+        _key(arm_r, (frame_start + frame_end) // 2, rotation=(0, 0, -1.05))
+        _key(arm_r, frame_end, rotation=(0, 0, -0.9))
+        _key(head, frame_start, rotation=(0, 0, 0))
+        _key(head, frame_end, rotation=(0, 0, -0.12))
+    elif action == "wave":
+        frames = max(2, frame_end - frame_start)
+        for i in range(5):
+            frame = frame_start + round(frames * i / 4)
+            angle = -0.2 if i in (0, 4) else (-0.95 if i % 2 else -0.55)
+            _key(arm_r, frame, rotation=(0, 0, angle))
+        _key(head, frame_start, rotation=(0, 0, -0.04))
+        _key(head, frame_end, rotation=(0, 0, 0.08))
+    elif action == "think":
+        mid = (frame_start + frame_end) // 2
+        _key(arm_r, frame_start, rotation=(0, 0, -0.12))
+        _key(arm_r, mid, rotation=(0, 0, -0.55))
+        _key(arm_r, frame_end, rotation=(0, 0, -0.45))
+        _key(head, frame_start, rotation=(0, 0, 0))
+        _key(head, mid, rotation=(0, 0, 0.16))
+        _key(head, frame_end, rotation=(0, 0, 0.1))
+    elif action == "crouch":
+        mid = (frame_start + frame_end) // 2
+        _key(torso, frame_start, location=(0, 0, 1.15))
+        _key(torso, mid, location=(0, 0, 0.78))
+        _key(torso, frame_end, location=(0, 0, 0.78))
+        _key(leg_l, mid, rotation=(0.38, 0, 0))
+        _key(leg_r, mid, rotation=(-0.38, 0, 0))
+        _key(arm_l, mid, rotation=(0, 0, -0.35))
+        _key(arm_r, mid, rotation=(0, 0, 0.35))
     elif action == "jump":
         mid = (frame_start + frame_end) // 2
         _key(torso, frame_start, location=(0, 0, 1.15))
         _key(torso, mid, location=(0, 0, 1.75))
         _key(torso, frame_end, location=(0, 0, 1.15))
+        _key(arm_l, frame_start, rotation=(0, 0, -0.1))
         _key(arm_l, mid, rotation=(0, 0, -0.9))
+        _key(arm_l, frame_end, rotation=(0, 0, -0.1))
+        _key(arm_r, frame_start, rotation=(0, 0, 0.1))
         _key(arm_r, mid, rotation=(0, 0, 0.9))
+        _key(arm_r, frame_end, rotation=(0, 0, 0.1))
 
 
 def _build_environment(bpy, mats, kind, seed):
