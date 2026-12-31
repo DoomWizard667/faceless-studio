@@ -38,3 +38,18 @@ def test_scene_plan_rejects_unknown_action():
     plan = ScenePlan(scenes=[Scene(id=1, start=0, end=1, narration="x", action="fly")])
     with pytest.raises(ValueError):
         plan.to_json()
+
+@pytest.mark.parametrize(
+    ("narration", "expected"),
+    [
+        ("Il célèbre sa victoire.", "celebrate"),
+        ("Il se cache derrière le mur.", "crouch"),
+        ("Elle fait signe de la main.", "wave"),
+        ("Il pointe la porte rouge.", "point"),
+        ("Il réfléchit à une solution.", "think"),
+        ("Il est surpris par le bruit.", "react"),
+    ],
+)
+def test_scene_plan_selects_expressive_actions_from_narration(narration, expected):
+    plan = plan_from_sentences([(0.0, 2.0, narration)])
+    assert plan.scenes[0].action == expected
