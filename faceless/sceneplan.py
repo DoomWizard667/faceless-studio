@@ -115,11 +115,11 @@ def _action_for(text: str, index: int) -> str:
     for pattern, action in ACTION_RULES:
         if re.search(pattern, lowered):
             return action
-    return "walk" if index % 2 == 0 else "talk"
+    return ("walk", "talk", "react")[index % 3]
 
 
 def _environment_for(text: str, index: int) -> str:
-    """Choose visually distinct environments from narrative cues."""
+    """Choose an environment from narrative cues, with deterministic variation."""
     lowered = text.lower()
     rules = (
         (r"canyon|gorge|falaise|ravin|désert|desert|rocher", "canyon"),
@@ -128,12 +128,67 @@ def _environment_for(text: str, index: int) -> str:
         (r"herbe|prairie|champ|pelouse|fleur", "meadow"),
         (r"parc|jardin", "park"),
         (r"chambre|maison|salon|intérieur|interieur|pièce", "room"),
-        (r"rue|ville|route|porte|bâtiment|batiment", "town"),
+        (r"rue|ville|route|porte|bâtiment|batiment|immeuble", "town"),
     )
     for pattern, environment in rules:
         if re.search(pattern, lowered):
             return environment
     return ("canyon", "ruins", "meadow", "town")[index % 4]
+
+
+def _emotion_for(text: str, index: int) -> str:
+    lowered = text.lower()
+    rules = (
+        (r"peur|effray|terrifi|angoiss|trembl|frissonn", "fear"),
+        (r"surpris|choqué|choque|stupéfait|stupéfait|sursaut", "surprised"),
+        (r"heureux|content|joie|célèbr|celebr|victoire|gagne|sourit", "happy"),
+        (r"triste|pleure|regrette|perdu|seul", "sad"),
+        (r"furieux|colère|colere|énervé|enerve|fâché|fache", "angry"),
+        (r"curieux|intrigu|découvre|decouvre|trouve|observe|mystère|mystere", "curious"),
+    )
+    for pattern, emotion in rules:
+        if re.search(pattern, lowered):
+            return emotion
+    return ("curious", "neutral", "determined")[index % 3]
+
+
+def _time_of_day_for(text: str) -> str:
+    lowered = text.lower()
+    if re.search(r"nuit|minuit|tard|obscur|sombre|lune|3h|aube", lowered):
+        return "night"
+    if re.search(r"coucher du soleil|crépuscule|crepuscule|golden hour|fin de journée", lowered):
+        return "golden_hour"
+    return "day"
+
+
+def _camera_for(action: str, emotion: str, index: int) -> str:
+    if action in {"run", "dribble", "jump"}:
+        return "tracking"
+    if emotion in {"fear", "surprised", "angry"} or action == "react":
+        return "close"
+    return ("wide", "medium", "close")[index % 3]
+
+
+def _camera_motion_for(action: str, emotion: str, index: int) -> str:
+    if action in {"run", "dribble", "walk"}:
+        return "tracking"
+    if action in {"celebrate", "react", "jump"}:
+        return "orbit"
+    if emotion in {"fear", "surprised"}:
+        return "push_in"
+    return ("slow_push", "crane", "pull_out")[index % 3]
+
+
+def _palette_for(emotion: str, time_of_day: str) -> str:
+    if time_of_day == "night":
+        return "cool_night"
+    if time_of_day == "golden_hour":
+        return "golden_hour"
+    if emotion in {"happy", "determined"}:
+        return "bright_saturated"
+    if emotion in {"fear", "sad"}:
+        return "cool_cinematic"
+    return "cinematic_colorful"
 
 
 def plan_from_sentences(
@@ -155,11 +210,17 @@ def plan_from_sentences(
                 start=float(start),
                 end=float(end),
                 narration=text,
+                environment=_environment_for(text, index - 1),
+                time_of_day=_time_of_day_for(text),
                 action=_action_for(text, index - 1),
-                camera=("wide", "medium", "close")[((index - 1) // 2) % 3],
-                camera_motion="tracking" if _action_for(text, index - 1) in {"run", "dribble"} else "slow_push",
+                emotion=_emotion_for(text, index - 1),
+                camera=_camera_for(_action_for(text, index - 1), _emotion_for(text, index - 1), index - 1),
+                camera_motion=_camera_motion_for(
+                    _action_for(text, index - 1), _emotion_for(text, index - 1), index - 1
+                ),
                 character=character,
                 event=text,
+                palette=_palette_for(_emotion_for(text, index - 1), _time_of_day_for(text)),
             )
         )
     plan = ScenePlan(width=width, height=height, fps=fps, scenes=scenes, style=style)
