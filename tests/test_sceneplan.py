@@ -68,3 +68,26 @@ def test_scene_plan_selects_expressive_actions_from_narration(narration, expecte
 def test_scene_plan_selects_richer_environment_from_narration(narration, expected):
     plan = plan_from_sentences([(0.0, 2.0, narration)])
     assert plan.scenes[0].environment == expected
+
+
+@pytest.mark.parametrize(
+    ("narration", "environment", "time_of_day", "emotion", "action"),
+    [
+        ("La nuit, il fuit dans un canyon, terrifié.", "canyon", "night", "fear", "run"),
+        ("Au coucher du soleil, elle célèbre sa victoire dans la prairie.", "meadow", "golden_hour", "happy", "celebrate"),
+        ("Il découvre un ancien temple et reste surpris.", "temple", "day", "surprised", "react"),
+    ],
+)
+def test_scene_plan_contains_directable_visual_metadata(narration, environment, time_of_day, emotion, action):
+    scene = plan_from_sentences([(0.0, 2.0, narration)]).scenes[0]
+    assert scene.environment == environment
+    assert scene.time_of_day == time_of_day
+    assert scene.emotion == emotion
+    assert scene.action == action
+    assert scene.camera_motion in {"tracking", "orbit", "crane", "pull_out", "push_in", "slow_push"}
+
+
+def test_scene_plan_changes_camera_motion_for_running_scene():
+    scene = plan_from_sentences([(0.0, 2.0, "Il court rapidement vers la sortie.")]).scenes[0]
+    assert scene.camera == "tracking"
+    assert scene.camera_motion == "tracking"
