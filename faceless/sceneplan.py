@@ -14,7 +14,7 @@ from typing import Any
 PLAN_VERSION = 1
 ACTIONS = {"idle", "walk", "run", "talk", "dribble", "jump", "react", "celebrate", "point", "crouch", "wave", "think"}
 CAMERAS = {"wide", "medium", "close", "tracking", "low_angle"}
-ENVIRONMENTS = {"town", "street", "room", "park", "studio"}
+ENVIRONMENTS = {"town", "street", "room", "park", "studio", "canyon", "ruins", "meadow", "forest", "temple"}
 ACTION_RULES = (
     (r"cour|fuit|sprint|course|rapide|vite", "run"),
     (r"ballon|dribble|basket", "dribble"),
@@ -116,6 +116,24 @@ def _action_for(text: str, index: int) -> str:
         if re.search(pattern, lowered):
             return action
     return "walk" if index % 2 == 0 else "talk"
+
+
+def _environment_for(text: str, index: int) -> str:
+    """Choose visually distinct environments from narrative cues."""
+    lowered = text.lower()
+    rules = (
+        (r"canyon|gorge|falaise|ravin|désert|desert|rocher", "canyon"),
+        (r"temple|sanctuaire|colonne|pilier|ruine|ancien", "temple"),
+        (r"forêt|foret|bois|arbres|jungle", "forest"),
+        (r"herbe|prairie|champ|pelouse|fleur", "meadow"),
+        (r"parc|jardin", "park"),
+        (r"chambre|maison|salon|intérieur|interieur|pièce", "room"),
+        (r"rue|ville|route|porte|bâtiment|batiment", "town"),
+    )
+    for pattern, environment in rules:
+        if re.search(pattern, lowered):
+            return environment
+    return ("canyon", "ruins", "meadow", "town")[index % 4]
 
 
 def plan_from_sentences(
