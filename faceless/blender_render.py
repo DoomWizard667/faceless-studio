@@ -264,7 +264,6 @@ def _animate_avatar(parts, action, frame_start, frame_end, fps, position=(0.0, 0
 
 
 def _build_environment(bpy, mats, kind, seed):
-    natural = kind in {"town", "park", "canyon", "ruins", "meadow", "forest", "temple"}
     _cube(bpy, "ground", (0, 0, -0.18), (22, 22, 0.3), mats["grass"] if natural else mats["floor"], 0.02)
     if kind in {"town", "street"}:
         _cube(bpy, "road", (0, 2.2, -0.015), (18, 3.1, 0.05), mats["road"], 0.01)
