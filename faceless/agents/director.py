@@ -93,6 +93,22 @@ class Realisateur:
             all_ok = all(r.ok for r in qa_results)
             if qa_results:
                 agent_report.score = min(r.score for r in qa_results)
+
+            # Close the feedback loop: a correction is marked applied only
+            # when the QA checker that requested it now passes.
+            qa_status = {qa.name: qa_result.ok for qa, qa_result in zip(qas, qa_results)}
+            for request in context.get("correction_request", []):
+                quality_agent = request.get("quality_agent", "")
+                applied = qa_status.get(quality_agent, False)
+                for issue in request.get("issues", []):
+                    agent_report.corrections.append(
+                        CorrectionRecord(
+                            attempt=attempt,
+                            summary=str(issue),
+                            requested_by=quality_agent,
+                            applied=applied,
+                        )
+                    )
             if not all_ok:
                 agent_report.status = TaskStatus.NEEDS_REVISION
                 for qa, qa_result in zip(qas, qa_results):
