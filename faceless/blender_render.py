@@ -345,6 +345,44 @@ def _camera(bpy, scene, camera_type, frame_start, frame_end):
     return camera
 
 
+def _setup_compositor(scene, bpy):
+    """Configure bloom across Blender 4.x and 5.x compositor APIs."""
+    try:
+        if hasattr(scene, "compositing_node_group"):
+            # Blender 5.0 removed Scene.node_tree in favor of a node-group datablock.
+            tree = bpy.data.node_groups.new("FacelessStudioCompositor", "CompositorNodeTree")
+            scene.compositing_node_group = tree
+            tree.interface.new_socket(name="Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+            render_layers = tree.nodes.new(type="CompositorNodeRLayers")
+            glare = tree.nodes.new(type="CompositorNodeGlare")
+            glare.glare_type = "FOG_GLOW"
+            glare.threshold = 1.8
+            glare.quality = "MEDIUM"
+            output = tree.nodes.new(type="NodeGroupOutput")
+            tree.links.new(render_layers.outputs["Image"], glare.inputs["Image"])
+            tree.links.new(glare.outputs["Image"], output.inputs[0])
+        else:
+            # Blender 4.x legacy compositor API.
+            scene.use_nodes = True
+            tree = scene.node_tree
+            tree.nodes.clear()
+            render_layers = tree.nodes.new("CompositorNodeRLayers")
+            glare = tree.nodes.new("CompositorNodeGlare")
+            glare.glare_type = "FOG_GLOW"
+            glare.threshold = 1.8
+            glare.quality = "MEDIUM"
+            composite = tree.nodes.new("CompositorNodeComposite")
+            tree.links.new(render_layers.outputs["Image"], glare.inputs["Image"])
+            tree.links.new(glare.outputs["Image"], composite.inputs["Image"])
+        if hasattr(scene.render, "use_compositing"):
+            scene.render.use_compositing = True
+    except Exception as exc:
+        # A compositor incompatibility must not prevent the actual 3D render.
+        print(f"Compositor bloom disabled: {exc}")
+        if hasattr(scene.render, "use_compositing"):
+            scene.render.use_compositing = False
+
+
 def render_plan(plan_path: Path, output_dir: Path, samples: int = 8, engine: str = "BLENDER_EEVEE_NEXT"):
     import bpy
 
@@ -403,16 +441,7 @@ def render_plan(plan_path: Path, output_dir: Path, samples: int = 8, engine: str
         scene.view_settings.look = "AgX - Medium High Contrast"
         scene.view_settings.exposure = 0.15
         scene.view_settings.gamma = 1
-        scene.use_nodes = True
-        scene.node_tree.nodes.clear()
-        render_layers = scene.node_tree.nodes.new("CompositorNodeRLayers")
-        glare = scene.node_tree.nodes.new("CompositorNodeGlare")
-        glare.glare_type = "FOG_GLOW"
-        glare.threshold = 1.8
-        glare.quality = "MEDIUM"
-        composite = scene.node_tree.nodes.new("CompositorNodeComposite")
-        scene.node_tree.links.new(render_layers.outputs["Image"], glare.inputs["Image"])
-        scene.node_tree.links.new(glare.outputs["Image"], composite.inputs["Image"])
+        _setup_compositor(scene, bpy)
         scene.render.image_settings.color_mode = "RGB"
         scene.render.use_file_extension = True
         if hasattr(scene, "eevee"):
