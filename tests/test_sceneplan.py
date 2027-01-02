@@ -53,3 +53,18 @@ def test_scene_plan_rejects_unknown_action():
 def test_scene_plan_selects_expressive_actions_from_narration(narration, expected):
     plan = plan_from_sentences([(0.0, 2.0, narration)])
     assert plan.scenes[0].action == expected
+
+
+@pytest.mark.parametrize(
+    ("narration", "expected"),
+    [
+        ("Le héros traverse un canyon de rochers.", "canyon"),
+        ("Il découvre un ancien temple et ses piliers.", "temple"),
+        ("Elle entre dans une forêt dense.", "forest"),
+        ("Il court dans une prairie.", "meadow"),
+        ("Il arrive dans une maison.", "room"),
+    ],
+)
+def test_scene_plan_selects_richer_environment_from_narration(narration, expected):
+    plan = plan_from_sentences([(0.0, 2.0, narration)])
+    assert plan.scenes[0].environment == expected
